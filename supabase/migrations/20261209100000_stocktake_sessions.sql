@@ -160,11 +160,13 @@ begin
     v_product := new.product_id;
     v_variant := new.id;
   end if;
-  insert into stock_movements (tenant, product_id, variant_id, qty_delta, qty_after, type, reason, ref_id, created_by)
+  -- clock_timestamp(), not now(): a sale that waited on a stock-take snapshot's
+  -- row locks must be timed after the snapshot, or it would count twice or not at all.
+  insert into stock_movements (tenant, product_id, variant_id, qty_delta, qty_after, type, reason, ref_id, created_by, created_at)
   values (v_tenant, v_product, v_variant, new.stock_quantity - v_old, new.stock_quantity,
           coalesce(v_type, case when tg_op = 'INSERT' then 'receive' else 'adjustment' end),
           coalesce(v_reason, case when tg_op = 'INSERT' then 'Opening stock' else 'Admin edit' end),
-          v_ref::uuid, auth.uid());
+          v_ref::uuid, auth.uid(), clock_timestamp());
   return new;
 end;
 $$;
@@ -281,7 +283,7 @@ begin
   end if;
   return query
   select m.created_at, v.label, m.qty_delta, m.qty_after, m.type, m.reason, m.ref_id,
-         coalesce(s.full_name, case when a.id is not null then 'Admin' end, case when m.created_by is null then 'Customer' end, 'Unknown')
+         coalesce(s.full_name, case when a.id is not null then 'Owner' end, case when m.created_by is null then 'System' end, 'Customer')
     from stock_movements m
     left join product_variants v on v.id = m.variant_id
     left join staff_members s on s.user_id = m.created_by and s.tenant = m.tenant
@@ -291,6 +293,36 @@ begin
    limit least(greatest(coalesce(p_limit, 50), 1), 500);
 end;
 $$;
+
+-- Admin → Stock: the latest changes across all products, with who made them
+-- (names resolved here: admins can only read their own admin_users row).
+create or replace function public.recent_stock_movements(p_limit integer default 100)
+returns table(id uuid, created_at timestamptz, product_name text, variant_label text, qty_delta integer,
+              qty_after integer, type text, reason text, who text)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_manager() then
+    raise exception 'Managers only';
+  end if;
+  return query
+  select m.id, m.created_at, p.name, v.label, m.qty_delta, m.qty_after, m.type, m.reason,
+         coalesce(s.full_name, case when a.id is not null then 'Owner' end, case when m.created_by is null then 'System' end, 'Customer')
+    from stock_movements m
+    join products p on p.id = m.product_id
+    left join product_variants v on v.id = m.variant_id
+    left join staff_members s on s.user_id = m.created_by and s.tenant = m.tenant
+    left join admin_users a on a.id = m.created_by and a.tenant = m.tenant
+   where m.tenant = public.current_tenant()
+   order by m.created_at desc
+   limit least(greatest(coalesce(p_limit, 100), 1), 500);
+end;
+$$;
+revoke execute on function public.recent_stock_movements(integer) from public, anon;
+grant execute on function public.recent_stock_movements(integer) to authenticated;
 
 -- ---- barcode lookup / linking ----------------------------------------------------------------
 create or replace function public.find_barcode_item(p_barcode text)
@@ -305,8 +337,7 @@ as $$
   select product_id, id from product_variants where tenant = public.current_tenant() and barcode = trim(p_barcode)
   limit 1;
 $$;
-revoke execute on function public.find_barcode_item(text) from public, anon;
-grant execute on function public.find_barcode_item(text) to authenticated;
+revoke execute on function public.find_barcode_item(text) from public, anon, authenticated;
 
 create or replace function public.link_barcode(p_product_id uuid, p_variant_id uuid, p_barcode text)
 returns void
@@ -324,6 +355,15 @@ begin
     raise exception 'That barcode is too short or too long';
   end if;
   perform 1 from public.lock_stock_item(p_product_id, p_variant_id);
+  -- A mis-tap in the unknown-barcode list must not break a working label.
+  if not public.is_manager() and exists (
+       select 1 from products where p_variant_id is null and id = p_product_id and tenant = public.current_tenant()
+                                and barcode is not null and barcode <> v_code
+       union all
+       select 1 from product_variants where id = p_variant_id and tenant = public.current_tenant()
+                                        and barcode is not null and barcode <> v_code) then
+    raise exception 'This item already has a barcode. Ask a manager to change it.';
+  end if;
   if p_variant_id is null then
     update products set barcode = v_code where id = p_product_id and tenant = public.current_tenant();
   else
@@ -381,22 +421,15 @@ alter table public.unknown_barcodes enable row level security;
 drop policy if exists stock_takes_staff_select on public.stock_takes;
 create policy stock_takes_staff_select on public.stock_takes for select
   using (tenant = (select public.current_tenant()) and public.is_staff());
+-- stock_take_counts holds expected_qty, which plain staff must not see: no
+-- table access at all; everything goes through the RPCs below, which hide it.
 drop policy if exists stock_take_counts_staff_select on public.stock_take_counts;
-create policy stock_take_counts_staff_select on public.stock_take_counts for select
-  using (tenant = (select public.current_tenant()) and public.is_staff());
+revoke all on public.stock_take_counts from anon, authenticated;
 drop policy if exists unknown_barcodes_manager_select on public.unknown_barcodes;
 create policy unknown_barcodes_manager_select on public.unknown_barcodes for select
   using (tenant = (select public.current_tenant()) and public.is_manager());
 
--- Live counts on every phone counting the same session (RLS still applies).
-do $$
-begin
-  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
-     and not exists (select 1 from pg_publication_tables
-                      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'stock_take_counts') then
-    alter publication supabase_realtime add table public.stock_take_counts;
-  end if;
-end $$;
+-- Not published to Realtime (rows carry expected_qty); phones poll the review RPC.
 
 -- The open session, locked; refuses one that is finalised, cancelled or another store's.
 create or replace function public.open_stock_take(p_stock_take_id uuid)
@@ -444,8 +477,17 @@ begin
   if p_scope ? 'categories' then
     select array_agg(x) into v_cats from jsonb_array_elements_text(p_scope->'categories') x;
   end if;
-  insert into stock_takes (tenant, name, scope, started_by)
-  values (v_tenant, trim(p_name), p_scope, auth.uid())
+  -- Wait for in-flight sales on these items, and hold them off until the
+  -- snapshot is taken; the start time is read after that, so every ledger row
+  -- is either in the snapshot or after started_at, never both or neither.
+  perform 1 from products p
+   where p.tenant = v_tenant and p.is_available and (v_cats is null or p.category = any (v_cats))
+   order by p.id for share;
+  perform 1 from product_variants v join products p on p.id = v.product_id and p.tenant = v_tenant
+   where v.tenant = v_tenant and p.is_available and (v_cats is null or p.category = any (v_cats))
+   order by v.id for share of v;
+  insert into stock_takes (tenant, name, scope, started_by, started_at)
+  values (v_tenant, trim(p_name), p_scope, auth.uid(), clock_timestamp())
   returning id into v_id;
 
   -- Snapshot: each product without options, and each option.
@@ -478,15 +520,17 @@ declare
   v_label text;
   v_stock integer;
   v_since integer;
+  v_old   integer;
   v_row   stock_take_counts%rowtype;
 begin
   if not public.is_staff() then
     raise exception 'Not authorized';
   end if;
-  if p_delta is null or abs(p_delta) > 10000 then
+  if p_delta is null or abs(p_delta) > 100000 then
     raise exception 'Invalid quantity';
   end if;
-  select * into v_take from stock_takes where id = p_stock_take_id and tenant = public.current_tenant();
+  -- FOR SHARE: a finalise holds this row FOR UPDATE, so a scan waits and then sees it closed.
+  select * into v_take from stock_takes where id = p_stock_take_id and tenant = public.current_tenant() for share;
   if not found then
     raise exception 'Stock take not found';
   end if;
@@ -509,18 +553,25 @@ begin
    where tenant = v_take.tenant and product_id = p_product_id and variant_id is not distinct from p_variant_id
      and created_at >= v_take.started_at;
 
-  insert into stock_take_counts (tenant, stock_take_id, product_id, variant_id, expected_qty, counted_qty, counted, last_counted_by)
-  values (v_take.tenant, v_take.id, p_product_id, p_variant_id, v_stock - v_since, greatest(p_delta, 0), true, auth.uid())
+  -- The count before this change (locked), so the phone can undo exactly what was applied.
+  select counted_qty into v_old from stock_take_counts
+   where stock_take_id = v_take.id and product_id = p_product_id and variant_id is not distinct from p_variant_id
+   for update;
+
+  insert into stock_take_counts (tenant, stock_take_id, product_id, variant_id, expected_qty, counted_qty, counted, last_counted_by, updated_at)
+  values (v_take.tenant, v_take.id, p_product_id, p_variant_id, v_stock - v_since, greatest(p_delta, 0), true, auth.uid(), clock_timestamp())
   on conflict (stock_take_id, product_id, variant_id) do update
     set counted_qty = greatest(stock_take_counts.counted_qty + p_delta, 0),
         counted = true,
         last_counted_by = auth.uid(),
-        updated_at = now()
+        -- When the shelf was last counted: stock changes after this are not variances.
+        updated_at = clock_timestamp()
   returning * into v_row;
 
   return jsonb_build_object(
     'product_id', p_product_id, 'variant_id', p_variant_id, 'name', v_name, 'label', v_label,
     'counted_qty', v_row.counted_qty,
+    'applied', v_row.counted_qty - coalesce(v_old, 0),
     'expected_qty', case when public.is_manager() then v_row.expected_qty end);
 end;
 $$;
@@ -538,7 +589,7 @@ begin
   if not public.is_staff() then
     raise exception 'Not authorized';
   end if;
-  select * into v_take from stock_takes where id = p_stock_take_id and tenant = public.current_tenant();
+  select * into v_take from stock_takes where id = p_stock_take_id and tenant = public.current_tenant() for share;
   if not found then
     raise exception 'Stock take not found';
   end if;
@@ -580,13 +631,17 @@ begin
 end;
 $$;
 
--- Expected (snapshot + every stock change since the start, so sales during
--- counting are not variances) vs counted. Expected and variance are for
--- managers only, so staff counts are not biased.
+-- Expected vs counted. For an item already counted, expected is the snapshot
+-- plus the stock changes up to the moment it was last counted; changes after
+-- that (a sale of an item already on the count sheet) are not variances and are
+-- kept by the finalise. For an item not counted, expected is today's stock.
+-- Expected and variance are for managers only, so staff counts are not biased.
+-- A sale between two scans of the same item is ambiguous either way.
+drop function if exists public.stock_take_review(uuid);
 create or replace function public.stock_take_review(p_stock_take_id uuid)
 returns table(product_id uuid, variant_id uuid, name text, label text, price integer, image text,
               expected_snapshot integer, changes_since integer, expected_qty integer,
-              counted boolean, counted_qty integer, variance integer, variance_value integer)
+              counted boolean, counted_qty integer, variance integer, variance_value bigint)
 language plpgsql
 stable
 security definer
@@ -606,20 +661,21 @@ begin
   return query
   select c.product_id, c.variant_id, p.name, v.label, coalesce(v.price, p.price), p.images[1],
          case when v_mgr then c.expected_qty end,
-         case when v_mgr then m.since end,
-         case when v_mgr then c.expected_qty + m.since end,
+         case when v_mgr then m.before end,
+         case when v_mgr then c.expected_qty + m.before end,
          c.counted, c.counted_qty,
-         case when v_mgr and c.counted then c.counted_qty - (c.expected_qty + m.since) end,
-         case when v_mgr and c.counted then (c.counted_qty - (c.expected_qty + m.since)) * coalesce(v.price, p.price) end
+         case when v_mgr and c.counted then c.counted_qty - (c.expected_qty + m.before) end,
+         case when v_mgr and c.counted then (c.counted_qty - (c.expected_qty + m.before))::bigint * coalesce(v.price, p.price) end
     from stock_take_counts c
     join products p on p.id = c.product_id
     left join product_variants v on v.id = c.variant_id
     cross join lateral (
-      select coalesce(sum(sm.qty_delta), 0)::integer as since
+      select coalesce(sum(sm.qty_delta), 0)::integer as before
         from stock_movements sm
        where sm.tenant = c.tenant and sm.product_id = c.product_id
          and sm.variant_id is not distinct from c.variant_id
          and sm.created_at >= v_take.started_at
+         and (not c.counted or sm.created_at <= c.updated_at)
          and not (sm.type = 'stock_take' and sm.ref_id = v_take.id)
     ) m
    where c.stock_take_id = v_take.id
@@ -637,14 +693,17 @@ declare
   v_take    stock_takes%rowtype;
   v_row     record;
   v_item    record;
+  v_after   integer;
   v_target  integer;
   v_changed integer := 0;
-  v_value   integer := 0;
+  v_skipped integer := 0;
+  v_value   bigint := 0;
   v_summary jsonb;
 begin
   if not public.is_manager() then
     raise exception 'Managers only';
   end if;
+  -- Locks the session FOR UPDATE: scans in flight finish first, later ones are refused.
   v_take := public.open_stock_take(p_stock_take_id);
   perform public.tag_stock_move('stock_take', v_take.id, 'Stock take: ' || v_take.name);
 
@@ -657,18 +716,28 @@ begin
   loop
     begin
       select * into v_item from public.lock_stock_item(v_row.product_id, v_row.variant_id);
-    exception when others then
-      continue; -- the item gained options or left the store since; skip it
+    exception when raise_exception then
+      v_skipped := v_skipped + 1; -- the item gained options or left the store since
+      continue;
     end;
-    v_target := case when v_row.counted then v_row.counted_qty else 0 end;
+    if v_row.counted then
+      -- Shelf count, plus what changed after it was counted (sales since, deliveries).
+      select coalesce(sum(qty_delta), 0) into v_after from stock_movements
+       where tenant = v_take.tenant and product_id = v_row.product_id
+         and variant_id is not distinct from v_row.variant_id
+         and created_at > v_row.updated_at;
+      v_target := greatest(v_row.counted_qty + v_after, 0);
+    else
+      v_target := 0;
+    end if;
     if v_target <> v_item.stock then
       perform public.set_item_stock(v_row.product_id, v_row.variant_id, v_target);
       v_changed := v_changed + 1;
-      v_value := v_value + (v_target - v_item.stock) * v_item.price;
+      v_value := v_value + (v_target - v_item.stock)::bigint * v_item.price;
     end if;
   end loop;
 
-  v_summary := jsonb_build_object('items_changed', v_changed, 'variance_value', v_value);
+  v_summary := jsonb_build_object('items_changed', v_changed, 'variance_value', v_value, 'items_skipped', v_skipped);
   update stock_takes
      set status = 'finalised', finalised_by = auth.uid(), finalised_at = now(),
          uncounted_as_zero = coalesce(p_uncounted_as_zero, false), summary = v_summary

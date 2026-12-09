@@ -52,7 +52,21 @@ Status: **Phase 1 in progress** — owner approved the fit on 2026-12-09.
 - [x] Owner approves the fit above.
 - [x] Phase 1 plan: `docs/superpowers/plans/2026-12-09-stocktake-sessions.md`.
 - [x] Task 1 DB (`20261209100000_stocktake_sessions.sql`): barcodes, ledger trigger + tags, manager role, stock-take RPCs. Contract test 11/11 incl. concurrent scans, idempotent finalise, roles, sales-during-count.
-- [ ] Task 2 scanner input (HID hook + camera barcode formats).
-- [ ] Task 3 stock-take screens.
-- [ ] Task 4 admin: barcode fields, staff role, movement history + adjust.
-- [ ] Task 5 verify, review, PR, go-live (needs owner OK).
+- [x] Task 2 scanner input (HID hook + camera barcode formats).
+- [x] Task 3 stock-take screens.
+- [x] Task 4 admin: barcode fields, staff role, movement history + adjust.
+- [ ] Task 5 verify, review, PR, go-live (needs owner OK). Lint, both builds, full `test:local` (710 pass) and a Chrome walkthrough done 2026-12-09; fresh review done and fixed (below). PR and go-live pending.
+
+### Review fixes (2026-12-09)
+
+- Staff can no longer read `stock_take_counts` (it holds `expected_qty`): no table access, not on Realtime; phones poll `stock_take_review` every 8 s.
+- Finalise keeps sales made after an item was counted: target = counted + ledger changes since that item was last counted (`updated_at`, clock time). Review variance uses expected at count time.
+- Snapshot taken under `FOR SHARE` locks with `started_at = clock_timestamp()`; ledger rows timed with `clock_timestamp()`.
+- Scans lock the session `FOR SHARE`, so a scan can't slip in during a finalise.
+- Scanner Enter no longer presses the focused button; camera stops if closed while starting.
+- `recent_stock_movements` RPC labels who (staff name / Owner / Customer / System).
+- Cancel needs confirming; Undo reverses exactly what the server applied (`applied`).
+- Admin product save only writes stock if edited, and only if unchanged since the form opened.
+- Staff cannot replace a barcode an item already has (managers can); `find_barcode_item` not client-callable; values in cents are `bigint`.
+
+Deferred (minor): shift check on stock-take RPCs is client-side only; staff can see a finalised take's summary value; duplicate "Opening stock" rows when a product is created with options; ledger rows deleted with the product; old `stock_adjustments` history not shown on Admin → Stock; managers briefly see the staff view while their role loads; barcode length not checked before save.

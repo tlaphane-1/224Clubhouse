@@ -36,7 +36,11 @@ export default function CameraScanner({ onCode, onClose }) {
         : []
       if (native.length) {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
-        if (cancelled) return
+        if (cancelled) {
+          // Closed while the camera was starting: cleanup already ran, so stop it here.
+          stream.getTracks().forEach(t => t.stop())
+          return
+        }
         const video = videoRef.current
         video.srcObject = stream
         await video.play()

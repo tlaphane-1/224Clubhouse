@@ -90,6 +90,13 @@ describe.skipIf(SKIP)('Stock-take sessions contract', () => {
     expect(dup.error?.message).toMatch(/already used/)
   })
 
+  it('staff cannot replace a barcode an item already has (a mis-tap would break a working label); a manager can', async () => {
+    const r = await c.clerk.rpc('link_barcode', { p_product_id: p.jar, p_variant_id: null, p_barcode: `${BC}Z` })
+    expect(r.error?.message).toMatch(/already has a barcode/)
+    mustSucceed('manager relinks', await c.mgr.rpc('link_barcode', { p_product_id: p.jar, p_variant_id: null, p_barcode: `${BC}Z` }))
+    mustSucceed('manager restores', await c.mgr.rpc('link_barcode', { p_product_id: p.jar, p_variant_id: null, p_barcode: BC }))
+  })
+
   it('every stock change is in the ledger: a counter sale writes a sale movement', async () => {
     const sale = await c.clerk.rpc('record_counter_sale', {
       p_customer: { name: 'Vitest Stk', phone: '0700000002' },
@@ -119,6 +126,16 @@ describe.skipIf(SKIP)('Stock-take sessions contract', () => {
     expect(data[0]).toMatchObject({ qty_delta: -1, type: 'adjustment', reason: 'damaged' })
   })
 
+  it('recent_stock_movements names who made each change; managers only', async () => {
+    expect((await c.clerk.rpc('recent_stock_movements', { p_limit: 5 })).error?.message).toMatch(/Managers only/)
+    const { data, error } = await c.boss.rpc('recent_stock_movements', { p_limit: 50 })
+    expect(error).toBeNull()
+    const adj = data.find(r => r.product_name === 'Vitest Stk spare' && r.type === 'adjustment')
+    expect(adj.who).toBe('Vitest mgr')
+    const sale = data.find(r => r.product_name === 'Vitest Stk jar' && r.type === 'sale')
+    expect(sale.who).toBe('Vitest clerk')
+  })
+
   let take
   it('a stock take snapshots the items in scope; staff do not see expected quantities', async () => {
     const res = await c.clerk.rpc('stock_take_start', { p_name: 'Vitest count', p_scope: { categories: ['merchandise'] } })
@@ -133,6 +150,11 @@ describe.skipIf(SKIP)('Stock-take sessions contract', () => {
     for (const row of review.data) expect(row.expected_qty).toBeNull()
   })
 
+  it('staff cannot read expected quantities from the table directly either', async () => {
+    const r = await c.clerk.from('stock_take_counts').select('expected_qty').eq('stock_take_id', take)
+    expect(r.data ?? []).toEqual([])
+  })
+
   it('two phones scanning the same barcode at once lose no increments', async () => {
     const scans = []
     for (let i = 0; i < 10; i++) scans.push(c.clerk.rpc('stock_take_scan', { p_stock_take_id: take, p_barcode: BC, p_qty: 1 }))
@@ -144,6 +166,14 @@ describe.skipIf(SKIP)('Stock-take sessions contract', () => {
     expect(row.counted_qty).toBe(20)
   })
 
+  it('each count change reports what it actually applied (−1 at 0 applies 0), so undo is exact', async () => {
+    const r = await c.clerk.rpc('stock_take_add', { p_stock_take_id: take, p_product_id: p.spare, p_variant_id: null, p_delta: -1 })
+    expect(r.error).toBeNull()
+    expect(r.data).toMatchObject({ counted_qty: 0, applied: 0 })
+    const up = await c.clerk.rpc('stock_take_add', { p_stock_take_id: take, p_product_id: p.spare, p_variant_id: null, p_delta: 2 })
+    expect(up.data).toMatchObject({ counted_qty: 2, applied: 2 })
+  })
+
   it('an unknown barcode is logged and returned as unknown', async () => {
     const res = await c.clerk.rpc('stock_take_scan', { p_stock_take_id: take, p_barcode: `${BC}X`, p_qty: 1 })
     expect(res.error).toBeNull()
@@ -152,22 +182,29 @@ describe.skipIf(SKIP)('Stock-take sessions contract', () => {
     expect(data).toEqual([{ barcode: `${BC}X`, stock_take_id: take }])
   })
 
-  it('set count overrides; option counted by its own barcode', async () => {
+  const sell = async (id, quantity) => mustSucceed('sale', await c.clerk.rpc('record_counter_sale', {
+    p_customer: { name: 'Vitest Stk', phone: '0700000002' },
+    p_items: [{ id, quantity }], p_payment_method: 'cash_on_delivery', p_id_checked: true,
+  }))
+
+  it('a sale during counting, before the item is counted, is not a variance; set count overrides', async () => {
+    // jar: snapshot 8 (10 − 2 sold earlier). Sell 1 more now → 7 on the shelf; counted 7 → no variance.
+    await sell(p.jar, 1)
     mustSucceed('set jar', await c.clerk.rpc('stock_take_set_count', { p_stock_take_id: take, p_product_id: p.jar, p_variant_id: null, p_qty: 7 }))
     mustSucceed('scan option', await c.clerk.rpc('stock_take_scan', { p_stock_take_id: take, p_barcode: `${BC}V`, p_qty: 4 }))
-  })
-
-  it('a sale during counting is not a variance (expected follows the ledger)', async () => {
-    // jar: snapshot 8 (10 − 2 sold earlier). Sell 1 more now → expected 7; counted 7 → no variance.
-    mustSucceed('sale during count', await c.clerk.rpc('record_counter_sale', {
-      p_customer: { name: 'Vitest Stk', phone: '0700000002' },
-      p_items: [{ id: p.jar, quantity: 1 }], p_payment_method: 'cash_on_delivery', p_id_checked: true,
-    }))
     const { data } = await c.mgr.rpc('stock_take_review', { p_stock_take_id: take })
     const jar = data.find(r => r.product_id === p.jar)
     expect(jar).toMatchObject({ expected_snapshot: 8, expected_qty: 7, counted_qty: 7, variance: 0 })
     const opt = data.find(r => r.variant_id === variantId)
     expect(opt).toMatchObject({ expected_qty: 5, counted_qty: 4, variance: -1 })
+  })
+
+  it('a sale AFTER an item was counted is not a variance and is not undone by the finalise', async () => {
+    // spare: 9 on the shelf, counted 9, then 1 sold → 8 left. Finalise must leave 8, not put back 9.
+    mustSucceed('count spare', await c.clerk.rpc('stock_take_set_count', { p_stock_take_id: take, p_product_id: p.spare, p_variant_id: null, p_qty: 9 }))
+    await sell(p.spare, 1)
+    const { data } = await c.mgr.rpc('stock_take_review', { p_stock_take_id: take })
+    expect(data.find(r => r.product_id === p.spare)).toMatchObject({ counted_qty: 9, variance: 0 })
   })
 
   it('staff cannot finalise', async () => {
@@ -178,10 +215,10 @@ describe.skipIf(SKIP)('Stock-take sessions contract', () => {
   it('the manager finalises once: one movement per variance, stock corrected; a second finalise is refused', async () => {
     const r = await c.mgr.rpc('stock_take_finalise', { p_stock_take_id: take, p_uncounted_as_zero: false })
     expect(r.error).toBeNull()
-    expect(r.data.items_changed).toBe(1) // only the option (jar matched; spare uncounted and left alone)
+    expect(r.data.items_changed).toBe(1) // only the option (jar and spare matched)
     const { data: v } = await admin.from('product_variants').select('stock_quantity').eq('id', variantId).single()
     expect(v.stock_quantity).toBe(4)
-    expect(await stockOf(p.spare)).toBe(9)
+    expect(await stockOf(p.spare)).toBe(8) // the sale after the count is kept
     const { data: moves } = await admin.from('stock_movements').select('qty_delta, variant_id').eq('ref_id', take).eq('type', 'stock_take')
     expect(moves).toEqual([{ qty_delta: -1, variant_id: variantId }])
     const again = await c.mgr.rpc('stock_take_finalise', { p_stock_take_id: take, p_uncounted_as_zero: false })

@@ -11,8 +11,15 @@ export function useBarcodeScanner(onScan, { enabled = true } = {}) {
   useEffect(() => {
     if (!enabled) return undefined
     const buffer = createScanBuffer({ onScan: (code) => onScanRef.current(code) })
-    const onKey = (e) => buffer.handleKey({ key: e.key, target: e.target })
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    // Capture phase + preventDefault: the scanner's Enter must not also press
+    // whichever button was tapped last (+1, Undo, Finalise).
+    const onKey = (e) => {
+      if (buffer.handleKey({ key: e.key, target: e.target })) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [enabled])
 }

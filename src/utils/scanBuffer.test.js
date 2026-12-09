@@ -51,4 +51,14 @@ describe('createScanBuffer', () => {
     const keys = [{ key: 'Shift', at: 0 }, ...fast('ABC123', 5)]
     expect(run(keys)).toEqual(['ABC123'])
   })
+
+  it("tells the caller when a key was the scanner's Enter, so it can stop that Enter pressing a focused button", () => {
+    let t = 0
+    const buf = createScanBuffer({ onScan: () => {}, now: () => t })
+    const handled = []
+    for (const k of fast('6001234567890')) { t = k.at; handled.push(buf.handleKey({ key: k.key })) }
+    expect(handled.at(-1)).toBe(true)
+    t = 5000
+    expect(buf.handleKey({ key: 'Enter' })).toBe(false) // a person pressing Enter
+  })
 })

@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/useAuth'
@@ -37,26 +36,15 @@ export function useStockTakes() {
   })
 }
 
-/** The review rows for a session, kept live while several phones count. */
+/** The review rows for a session. Polled (not Realtime: count rows carry
+ *  expected quantities staff must not see), so other phones' scans show within ~8 s. */
 export function useStockTakeReview(stockTakeId) {
-  const queryClient = useQueryClient()
-  const query = useQuery({
+  return useQuery({
     queryKey: ['stock-take-review', stockTakeId],
     queryFn: () => rpc('stock_take_review', { p_stock_take_id: stockTakeId }),
     enabled: !!stockTakeId,
-    refetchInterval: 15_000,
+    refetchInterval: 8_000,
   })
-  useEffect(() => {
-    if (!stockTakeId) return undefined
-    const channel = supabase
-      .channel(`stock-take-${stockTakeId}`)
-      .on('postgres_changes',
-        { event: '*', schema: 'public', table: 'stock_take_counts', filter: `stock_take_id=eq.${stockTakeId}` },
-        () => queryClient.invalidateQueries({ queryKey: ['stock-take-review', stockTakeId] }))
-      .subscribe()
-    return () => { supabase.removeChannel(channel) }
-  }, [stockTakeId, queryClient])
-  return query
 }
 
 function useInvalidating(fn, keys) {

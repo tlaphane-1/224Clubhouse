@@ -26,9 +26,10 @@ export default function StockTakeScan({ take, isManager, onReview, onBack }) {
   const [search, setSearch] = useState('')
   const [setQty, setSetQty] = useState('')
 
-  const record = (item, delta) => {
+  // `applied` comes from the server (a −1 at 0 applies 0), so Undo reverses exactly that.
+  const record = (item) => {
     setLast(item)
-    setRecent(r => [{ key: itemKey(item), item, delta, at: Date.now() }, ...r].slice(0, 10))
+    if (item.applied) setRecent(r => [{ key: itemKey(item), item, delta: item.applied, at: Date.now() }, ...r].slice(0, 10))
   }
 
   const handleScan = async (code) => {
@@ -40,7 +41,7 @@ export default function StockTakeScan({ take, isManager, onReview, onBack }) {
         return
       }
       scanFeedback(true)
-      record(res, 1)
+      record(res)
     } catch (err) {
       scanFeedback(false)
       toast.error(err.message || 'Could not count that')
@@ -52,7 +53,7 @@ export default function StockTakeScan({ take, isManager, onReview, onBack }) {
     if (!last) return
     try {
       const res = await add.mutateAsync({ stockTakeId: take.id, productId: last.product_id, variantId: last.variant_id, delta })
-      record(res, delta)
+      record(res)
     } catch (err) {
       toast.error(err.message || 'Could not change the count')
     }
@@ -62,9 +63,8 @@ export default function StockTakeScan({ take, isManager, onReview, onBack }) {
     const qty = Number(setQty)
     if (!last || !Number.isInteger(qty) || qty < 0) return
     try {
-      const before = last.counted_qty
       const res = await setCount.mutateAsync({ stockTakeId: take.id, productId: last.product_id, variantId: last.variant_id, qty })
-      record(res, qty - before)
+      record(res)
       setSetQty('')
     } catch (err) {
       toast.error(err.message || 'Could not set the count')
@@ -73,7 +73,7 @@ export default function StockTakeScan({ take, isManager, onReview, onBack }) {
 
   const undo = async () => {
     const [top, ...rest] = recent
-    if (!top || top.delta === 0) return
+    if (!top) return
     try {
       const res = await add.mutateAsync({ stockTakeId: take.id, productId: top.item.product_id, variantId: top.item.variant_id, delta: -top.delta })
       setLast(res)
@@ -94,7 +94,7 @@ export default function StockTakeScan({ take, isManager, onReview, onBack }) {
       await link.mutateAsync({ productId: row.product_id, variantId: row.variant_id, barcode: unknown })
       const res = await add.mutateAsync({ stockTakeId: take.id, productId: row.product_id, variantId: row.variant_id, delta: 1 })
       scanFeedback(true)
-      record(res, 1)
+      record(res)
       toast.success(`Barcode saved on ${row.name}${row.label ? ` ${row.label}` : ''}`)
       setUnknown(null)
       setSearch('')

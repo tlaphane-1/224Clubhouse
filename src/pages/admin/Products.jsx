@@ -146,7 +146,7 @@ export default function Products() {
                       <div className="flex items-center justify-end gap-2">
                         {IN_STORE && (
                           <button type="button" onClick={() => setHistoryProduct(product)} aria-label={`Stock history for ${product.name}`}
-                            className="text-muted hover:text-gold transition-colors p-1">
+                            className="focus-ring rounded-lg w-11 h-11 flex items-center justify-center text-muted hover:text-gold transition-colors">
                             <History size={16} />
                           </button>
                         )}

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowLeft, Download, ScanLine } from 'lucide-react'
 import toast from 'react-hot-toast'
 import Modal from '../ui/Modal'
+import Checkbox from '../ui/Checkbox'
 import { useStockTakeReview, useFinaliseStockTake, useCancelStockTake } from '../../hooks/useStockTakes'
 import { reviewRows, reviewTotals, reviewCsv, itemKey } from '../../utils/stockTakeReview'
 import { formatZAR } from '../../utils/formatCurrency'
@@ -22,6 +23,7 @@ export default function StockTakeReview({ take, isManager, onScan, onBack }) {
   const [filter, setFilter] = useState('all')
   const [zero, setZero] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
   const open = take.status === 'counting'
 
   const rows = useMemo(() => reviewRows(review.data ?? [], { filter, uncountedAsZero: zero }), [review.data, filter, zero])
@@ -33,7 +35,8 @@ export default function StockTakeReview({ take, isManager, onScan, onBack }) {
     a.href = URL.createObjectURL(blob)
     a.download = `${take.name.replace(/[^a-z0-9]+/gi, '-')}.csv`
     a.click()
-    URL.revokeObjectURL(a.href)
+    // Revoking at once can cancel the download on iPhone Safari.
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
   }
 
   const doFinalise = async () => {
@@ -51,6 +54,7 @@ export default function StockTakeReview({ take, isManager, onScan, onBack }) {
     try {
       await cancel.mutateAsync(take.id)
       toast('Stock take cancelled; stock was not changed')
+      setCancelling(false)
       onBack()
     } catch (err) {
       toast.error(err.message || 'Could not cancel')
@@ -82,7 +86,7 @@ export default function StockTakeReview({ take, isManager, onScan, onBack }) {
         {isManager && (
           <div className="grid grid-cols-3 gap-3 text-center">
             <div className="border border-border rounded-xl p-3"><p className="text-muted text-xs uppercase tracking-widest">Will change</p><p className="text-white text-xl font-bold">{totals.items}</p></div>
-            <div className="border border-border rounded-xl p-3"><p className="text-muted text-xs uppercase tracking-widest">Value</p><p className={`text-xl font-bold ${totals.value < 0 ? 'text-red-400' : 'text-white'}`}>{formatZAR(totals.value)}</p></div>
+            <div className="border border-border rounded-xl p-3 min-w-0"><p className="text-muted text-xs uppercase tracking-widest">Value</p><p className={`text-sm sm:text-xl font-bold break-words ${totals.value < 0 ? 'text-red-400' : 'text-white'}`}>{formatZAR(totals.value)}</p></div>
             <div className="border border-border rounded-xl p-3"><p className="text-muted text-xs uppercase tracking-widest">Not counted</p><p className="text-white text-xl font-bold">{totals.uncounted}</p></div>
           </div>
         )}
@@ -94,10 +98,11 @@ export default function StockTakeReview({ take, isManager, onScan, onBack }) {
             </button>
           ))}
           {isManager && open && (
-            <label className="flex items-center gap-2 min-h-11 text-sm text-white ml-auto cursor-pointer">
-              <input type="checkbox" checked={zero} onChange={e => setZero(e.target.checked)} className="w-5 h-5 accent-gold" />
-              Treat items not counted as 0
-            </label>
+            <div className="ml-auto min-h-11 flex items-center">
+              <Checkbox id="uncounted-zero" checked={zero} onChange={setZero}>
+                <span className="text-sm text-white">Treat items not counted as 0</span>
+              </Checkbox>
+            </div>
           )}
         </div>
 
@@ -145,7 +150,7 @@ export default function StockTakeReview({ take, isManager, onScan, onBack }) {
         {isManager && open && (
           <div className="flex flex-wrap gap-2 pt-2">
             <button type="button" onClick={() => setConfirming(true)} className="btn-gold min-h-11 px-6">Finalise &amp; update stock</button>
-            <button type="button" onClick={doCancel} disabled={cancel.isPending} className="btn-outline min-h-11 px-4 text-xs uppercase tracking-widest">Cancel stock take</button>
+            <button type="button" onClick={() => setCancelling(true)} className="btn-outline min-h-11 px-4 text-xs uppercase tracking-widest">Cancel stock take</button>
           </div>
         )}
         {!isManager && open && <p className="text-muted text-xs">A manager reviews and finalises the count.</p>}
@@ -165,6 +170,16 @@ export default function StockTakeReview({ take, isManager, onScan, onBack }) {
             {finalise.isPending ? 'Updating…' : 'Yes, update stock'}
           </button>
           <button type="button" onClick={() => setConfirming(false)} className="btn-outline w-full min-h-11 text-xs uppercase tracking-widest">Not yet</button>
+        </div>
+      </Modal>
+
+      <Modal isOpen={cancelling} onClose={() => setCancelling(false)} title="Cancel this stock take?" size="sm">
+        <div className="space-y-4">
+          <p className="text-muted text-sm">Everyone&apos;s counts for this stock take are thrown away and stock stays as it is. This can&apos;t be undone.</p>
+          <button type="button" onClick={doCancel} disabled={cancel.isPending} className="btn-gold w-full min-h-11">
+            {cancel.isPending ? 'Cancelling…' : 'Yes, cancel it'}
+          </button>
+          <button type="button" onClick={() => setCancelling(false)} className="btn-outline w-full min-h-11 text-xs uppercase tracking-widest">Keep it</button>
         </div>
       </Modal>
     </div>

@@ -18,23 +18,26 @@ export function createScanBuffer({ onScan, now = () => Date.now() }) {
   let lastCodeAt = -Infinity
 
   return {
+    /** Returns true when the key was a scanner's Enter (the caller should stop it pressing a focused button). */
     handleKey({ key, target }) {
-      if (isTextField(target)) return
+      if (isTextField(target)) return false
       const t = now()
       if (key === 'Enter') {
         const code = chars
         chars = ''
         if (code.length >= MIN_LENGTH && t - lastKeyAt <= MAX_GAP_MS) {
-          if (code === lastCode && t - lastCodeAt < DEDUPE_MS) return
+          if (code === lastCode && t - lastCodeAt < DEDUPE_MS) return true
           lastCode = code
           lastCodeAt = t
           onScan(code)
+          return true
         }
-        return
+        return false
       }
-      if (typeof key !== 'string' || key.length !== 1) return // Shift, Tab, arrows …
+      if (typeof key !== 'string' || key.length !== 1) return false // Shift, Tab, arrows …
       chars = t - lastKeyAt <= MAX_GAP_MS ? chars + key : key
       lastKeyAt = t
+      return false
     },
   }
 }

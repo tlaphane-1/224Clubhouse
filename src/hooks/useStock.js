@@ -28,35 +28,14 @@ export function useSetStock() {
   })
 }
 
-/** Admin: the latest stock changes from the ledger (every sale, cancel, count and adjustment). */
+/** Admin: the latest stock changes from the ledger (every sale, cancel, count and adjustment), with who made them. */
 export function useStockLog(limit = 100) {
   return useQuery({
     queryKey: ['stock-log', limit],
     queryFn: async () => {
-      const { data: rows, error } = await supabase
-        .from('stock_movements')
-        .select('id, product_id, variant_id, qty_delta, qty_after, type, reason, created_by, created_at')
-        .order('created_at', { ascending: false })
-        .limit(limit)
+      const { data, error } = await supabase.rpc('recent_stock_movements', { p_limit: limit })
       if (error) throw error
-      // Names in follow-up queries rather than embeds (see rlsEmbedAudit).
-      const productIds = [...new Set(rows.map(r => r.product_id))]
-      const variantIds = [...new Set(rows.map(r => r.variant_id).filter(Boolean))]
-      const userIds = [...new Set(rows.map(r => r.created_by).filter(Boolean))]
-      const [products, variants, staff] = await Promise.all([
-        productIds.length ? supabase.from('products').select('id, name').in('id', productIds) : { data: [] },
-        variantIds.length ? supabase.from('product_variants').select('id, label').in('id', variantIds) : { data: [] },
-        userIds.length ? supabase.from('staff_members').select('user_id, full_name').in('user_id', userIds) : { data: [] },
-      ])
-      const name = Object.fromEntries((products.data ?? []).map(p => [p.id, p.name]))
-      const label = Object.fromEntries((variants.data ?? []).map(v => [v.id, v.label]))
-      const who = Object.fromEntries((staff.data ?? []).map(s => [s.user_id, s.full_name]))
-      return rows.map(r => ({
-        ...r,
-        product_name: name[r.product_id] ?? 'Deleted product',
-        variant_label: r.variant_id ? label[r.variant_id] ?? null : null,
-        who: r.created_by ? (who[r.created_by] ?? 'Admin') : 'Customer',
-      }))
+      return data
     },
   })
 }
