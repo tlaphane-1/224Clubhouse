@@ -26,17 +26,20 @@ describe.skipIf(SKIP)('Managers are admins contract', () => {
   const u = {}
   const c = {}
   let productId
+  let otherStoreProduct
 
   beforeAll(async () => {
     await ensureTestTenant(admin)
     for (const label of ['boss', 'mgr', 'clerk']) u[label] = await createTenantUser(admin, `mga-${label}`, TEST_TENANT)
     mustSucceed('owner', await admin.from('admin_users').insert({ id: u.boss.id, email: u.boss.email, tenant: TEST_TENANT }))
     for (const label of ['boss', 'mgr', 'clerk']) c[label] = await signInClient(u[label].email, TEST_PASSWORD, { tenant: TEST_TENANT })
-    c.mgrElsewhere = await signInClient(u.mgr.email, TEST_PASSWORD) // same account, 224's store
     for (const label of ['mgr', 'clerk']) mustSucceed(`staff ${label}`, await c.boss.rpc('admin_add_staff', { p_email: u[label].email, p_full_name: `Vitest ${label}` }))
     mustSucceed('make manager', await c.boss.rpc('admin_set_staff_role', { p_user_id: u.mgr.id, p_role: 'manager' }))
     productId = mustSucceed('product', await admin.from('products').insert({
       name: 'Vitest Mga', slug: testSlug('mga'), price: 1000, category: 'merchandise', stock_quantity: 3, is_available: true, tenant: TEST_TENANT,
+    }).select('id').single()).id
+    otherStoreProduct = mustSucceed('224 product', await admin.from('products').insert({
+      name: 'Vitest Mga 224', slug: testSlug('mga224'), price: 1000, category: 'merchandise', stock_quantity: 3, is_available: true, tenant: '224clubhouse',
     }).select('id').single()).id
   })
 
@@ -46,6 +49,10 @@ describe.skipIf(SKIP)('Managers are admins contract', () => {
     if (productId) {
       await admin.from('stock_movements').delete().eq('product_id', productId)
       await admin.from('products').delete().eq('id', productId)
+    }
+    if (otherStoreProduct) {
+      await admin.from('stock_movements').delete().eq('product_id', otherStoreProduct)
+      await admin.from('products').delete().eq('id', otherStoreProduct)
     }
     await admin.from('staff_members').delete().in('user_id', ids)
     await admin.from('drivers').delete().in('user_id', ids)
@@ -68,8 +75,11 @@ describe.skipIf(SKIP)('Managers are admins contract', () => {
     expect((await c.clerk.rpc('admin_set_staff_role', { p_user_id: u.clerk.id, p_role: 'manager' })).error).not.toBeNull()
   })
 
-  it('a manager of this store is not an admin of another store', async () => {
-    expect((await c.mgrElsewhere.rpc('is_admin')).data).toBe(false)
+  it("a manager's admin rights stop at their own store (another store's product is untouched)", async () => {
+    const r = await c.mgr.from('products').update({ price: 9999 }).eq('id', otherStoreProduct).select('id')
+    expect(r.data ?? []).toHaveLength(0)
+    const { data } = await admin.from('products').select('price').eq('id', otherStoreProduct).single()
+    expect(data.price).toBe(1000)
   })
 
   it('disabling the manager removes admin rights at once', async () => {
