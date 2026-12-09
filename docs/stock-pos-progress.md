@@ -50,4 +50,9 @@ Status: **Phase 1 in progress** — owner approved the fit on 2026-12-09.
 
 ## Next
 - [x] Owner approves the fit above.
-- [ ] Phase 1 plan → build → tests (scanner hook, RPC concurrency/idempotency/roles, e2e) → review → go-live.
+- [x] Phase 1 plan: `docs/superpowers/plans/2026-12-09-stocktake-sessions.md`.
+- [x] Task 1 DB (`20261209100000_stocktake_sessions.sql`): barcodes, ledger trigger + tags, manager role, stock-take RPCs. Contract test 11/11 incl. concurrent scans, idempotent finalise, roles, sales-during-count.
+- [ ] Task 2 scanner input (HID hook + camera barcode formats).
+- [ ] Task 3 stock-take screens.
+- [ ] Task 4 admin: barcode fields, staff role, movement history + adjust.
+- [ ] Task 5 verify, review, PR, go-live (needs owner OK).
