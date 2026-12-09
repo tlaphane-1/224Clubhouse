@@ -61,7 +61,7 @@ Defined in `tailwind.config.js` → `theme.extend.colors`.
 
 **Status pills:** the single map is `STATUS_BADGE` in `src/utils/orderStatus.js`. `Badge.jsx` mirrors it. Reuse one of these, and don't write a new per-page map.
 
-**Category / strain badges** live only in `Badge.jsx`: flower=green, edibles=orange, joints=emerald, accessories=blue, merchandise=yellow, indica=purple, sativa=yellow, hybrid=teal, members=gold. Every one follows `bg-{c}-900/50 text-{c}-400|300 border-{c}-800`.
+**Category / strain badges** live only in `Badge.jsx`: flower=green, edibles=orange, joints=emerald, accessories=blue, merchandise=yellow, shisha=rose, indica=purple, sativa=yellow, hybrid=teal, members=gold. Every one follows `bg-{c}-900/50 text-{c}-400|300 border-{c}-800`.
 
 ### Rule: no raw hex in components
 

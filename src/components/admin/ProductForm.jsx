@@ -23,13 +23,14 @@ const toOptionRow = (v) => ({
   id: v.id, label: v.label, price: (v.price / 100).toFixed(2),
   stock_quantity: String(v.stock_quantity), is_available: v.is_available, barcode: v.barcode ?? '',
   loadedStock: v.stock_quantity,
+  image_url: v.image_url ?? '',
 })
 
 // Stock can change while the form is open (a sale, a stock take). Stock is only
 // written when it was edited here, and only if it is still what the form loaded,
 // so saving an unrelated edit never puts back an old number.
 const STALE_STOCK = 'Stock changed since you opened this product (a sale or stock take). Close it and open it again to see the new number.'
-const blankOption = () => ({ id: null, label: '', price: '', stock_quantity: '0', is_available: true, barcode: '' })
+const blankOption = () => ({ id: null, label: '', price: '', stock_quantity: '0', is_available: true, barcode: '', image_url: '' })
 
 function validateOptions(options) {
   const labels = new Set()
@@ -88,6 +89,24 @@ export default function ProductForm({ product, onClose }) {
     }
   }
 
+  // A picture for one option (e.g. a flavour's pack), shown in the shop's flavour picker.
+  const uploadOptionImage = async (index, input) => {
+    const file = input.files?.[0]
+    if (!file) return
+    setUploading(true)
+    try {
+      const path = uploadPath('products', `${Date.now()}-option-${safeFileName(file.name)}`)
+      const { error } = await withTimeout(supabase.storage.from('product-images').upload(path, file), 60000, 'image upload')
+      if (error) throw error
+      setOption(index, 'image_url', supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl)
+    } catch (err) {
+      toast.error(err.message || 'Image upload failed')
+    } finally {
+      setUploading(false)
+      input.value = ''
+    }
+  }
+
   const removeImage = (url) => {
     set('images', form.images.filter(i => i !== url))
   }
@@ -121,6 +140,7 @@ export default function ProductForm({ product, onClose }) {
         is_available: o.is_available,
         sort_order: index,
         barcode: o.barcode?.trim() || null,
+        image_url: o.image_url || null,
       }
       let query = o.id
         ? supabase.from('product_variants').update(row).eq('id', o.id)
@@ -278,8 +298,21 @@ export default function ProductForm({ product, onClose }) {
                   className="focus-ring rounded-lg w-11 h-11 flex items-center justify-center text-muted hover:text-red-400 transition-colors">
                   <Trash2 size={16} />
                 </button>
-                <div className="col-span-2 sm:col-span-5">
+                <div className="col-span-2 sm:col-span-5 grid grid-cols-[1fr_auto] items-end gap-2">
                   <BarcodeField id={`option-barcode-${i}`} label="Barcode" small value={o.barcode} onChange={v => setOption(i, 'barcode', v)} />
+                  <div className="flex items-center gap-2">
+                    {o.image_url && (
+                      <button type="button" onClick={() => setOption(i, 'image_url', '')} aria-label={`Remove picture for ${o.label || 'this option'}`}
+                        className="focus-ring relative w-11 h-11 rounded-lg overflow-hidden border border-border group">
+                        <img src={o.image_url} alt="" className="w-full h-full object-contain bg-surface" />
+                        <X size={14} className="absolute top-0.5 right-0.5 text-white bg-black/60 rounded-full opacity-0 group-hover:opacity-100" />
+                      </button>
+                    )}
+                    <label className="focus-ring btn-outline min-h-11 px-3 inline-flex items-center gap-1.5 text-xs uppercase tracking-widest cursor-pointer">
+                      <Upload size={14} aria-hidden="true" /> {o.image_url ? 'Change' : 'Picture'}
+                      <input type="file" accept="image/*" className="sr-only" disabled={uploading} onChange={e => uploadOptionImage(i, e.target)} />
+                    </label>
+                  </div>
                 </div>
               </div>
             ))}
@@ -295,6 +328,7 @@ export default function ProductForm({ product, onClose }) {
           <option value="edibles">Edibles</option>
           <option value="joints">Joints</option>
           <option value="accessories">Accessories</option>
+          <option value="shisha">Shisha / Hookah</option>
           <option value="merchandise">Merchandise</option>
         </select>
       </div>

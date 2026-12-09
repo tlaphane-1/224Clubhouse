@@ -15,6 +15,8 @@ import { lockTable } from '../../utils/tableLock'
 import { formatZAR } from '../../utils/formatCurrency'
 import { lineName } from '../../utils/variants'
 import { tenant, pageTitle } from '../../tenant'
+import OptionDropdown from '../../components/ui/OptionDropdown'
+import { usesDropdown, optionNoun } from '../../utils/optionPicker'
 
 // /table — the counter tablet as a customer menu. Anyone can browse; a
 // customer scans their club card (QR on their phone) to see their orders,
@@ -272,6 +274,9 @@ export default function TableMode() {
                           className="btn-outline w-full min-h-11 text-sm disabled:opacity-50">
                           {p.stock_quantity < 1 ? 'Sold out' : `Add · ${formatZAR(p.price)}`}
                         </button>
+                      ) : usesDropdown(variants) ? (
+                        <OptionDropdown options={variants} value={null} onChange={v => add(productLine(p, v))}
+                          noun={optionNoun(p)} fallbackImage={p.images?.[0]} />
                       ) : (
                         <div className="flex flex-wrap gap-2">
                           {variants.map(v => (

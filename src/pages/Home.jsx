@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, Star, Mail, Truck, Sparkles, Crown, AlertTriangle } from 'lucide-react'
 import { useProducts } from '../hooks/useProducts'
 import { useCheapestTier } from '../hooks/useMembershipTiers'
-import { CATEGORIES } from '../components/store/categories'
+import { visibleCategories } from '../components/store/categories'
 import { formatTierPrice } from '../utils/tierPrice'
 import { supabase } from '../lib/supabase'
 import ProductGrid from '../components/store/ProductGrid'
@@ -22,6 +22,7 @@ const reviews = tenant.content.home.reviews ?? []
 export default function Home() {
   const { data: products, isLoading, isError, refetch } = useProducts()
   const featuredProducts = products?.slice(0, 4)
+  const categoryTiles = visibleCategories(products)
   // Cheapest active tier for the membership band. While loading (or if the
   // read fails) the button simply says "Become a Member".
   const cheapestTier = useCheapestTier()
@@ -141,8 +142,9 @@ export default function Home() {
         </div>
 
         <div className="flex gap-3 overflow-x-auto scrollbar-hide snap-x snap-mandatory scroll-px-4 px-4 pb-2
-                        lg:grid lg:grid-cols-5 lg:gap-4 lg:overflow-visible">
-          {CATEGORIES.map(({ value, title, icon: Icon, desc }) => (
+                        lg:grid lg:gap-4 lg:overflow-visible"
+             style={{ gridTemplateColumns: `repeat(${categoryTiles.length}, minmax(0, 1fr))` }}>
+          {categoryTiles.map(({ value, title, icon: Icon, desc }) => (
             <Link
               key={value}
               to={`/store?category=${value}`}

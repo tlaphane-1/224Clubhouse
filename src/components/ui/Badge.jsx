@@ -4,6 +4,7 @@ const variants = {
   joints: 'bg-emerald-900/50 text-emerald-400 border border-emerald-800',
   accessories: 'bg-blue-900/50 text-blue-400 border border-blue-800',
   merchandise: 'bg-yellow-900/50 text-yellow-400 border border-yellow-800',
+  shisha: 'bg-rose-900/50 text-rose-400 border border-rose-800',
   indica: 'bg-purple-900/50 text-purple-300 border border-purple-800',
   sativa: 'bg-yellow-900/50 text-yellow-300 border border-yellow-800',
   hybrid: 'bg-teal-900/50 text-teal-300 border border-teal-800',

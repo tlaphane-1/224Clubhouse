@@ -15,6 +15,8 @@ import { SHIPPING_FEE, SHIPPING_THRESHOLD, PROMOTE_MEMBER_FREE_DELIVERY } from '
 import { toastAddedToCart } from '../utils/cartToast'
 import BrandLogo from '../components/ui/BrandLogo'
 import { purchasableVariants, hasVariants, toCartItem } from '../utils/variants'
+import { usesDropdown, optionNoun } from '../utils/optionPicker'
+import OptionDropdown from '../components/ui/OptionDropdown'
 import { tenant, pageTitle, IS_COLLECT } from '../tenant'
 
 export default function ProductDetail() {
@@ -84,6 +86,10 @@ export default function ProductDetail() {
         ?? options[0]
         ?? null)
     : null
+  // Many options (shisha flavours) or options with pictures: a searchable dropdown,
+  // and the chosen option's picture replaces the product photo.
+  const dropdown = withOptions && usesDropdown(options)
+  const optionImage = variant?.image_url ?? null
   const unitPrice = variant ? variant.price : product.price
   const stock = withOptions ? (variant?.stock_quantity ?? 0) : product.stock_quantity
 
@@ -135,14 +141,14 @@ export default function ProductDetail() {
               {/* Soft gold/leaf light behind the photo */}
               <div className="absolute -inset-2 hero-aura blur-2xl opacity-80" aria-hidden="true" />
               <div className="relative aspect-square bg-surface border border-border rounded-2xl overflow-hidden shadow-glow">
-                {images ? (
+                {optionImage || images ? (
                   <>
                     <img
-                      src={images[imageIndex]}
-                      alt={product.name}
-                      className="w-full h-full object-cover"
+                      src={optionImage ?? images[imageIndex]}
+                      alt={variant ? `${product.name} — ${variant.label}` : product.name}
+                      className={`w-full h-full ${optionImage ? 'object-contain' : 'object-cover'}`}
                     />
-                    {images.length > 1 && (
+                    {!optionImage && images.length > 1 && (
                       <>
                         <button
                           type="button"
@@ -172,7 +178,7 @@ export default function ProductDetail() {
             </div>
 
             {/* Thumbnails */}
-            {images && images.length > 1 && (
+            {!optionImage && images && images.length > 1 && (
               <div className="flex gap-2 overflow-x-auto scrollbar-hide">
                 {images.map((img, i) => (
                   <button
@@ -250,7 +256,15 @@ export default function ProductDetail() {
               </div>
             )}
 
-            {withOptions && options.length > 0 && (
+            {dropdown && options.length > 0 && (
+              <div className="mb-5">
+                <p className="text-muted text-xs uppercase tracking-widest mb-2">Choose a {optionNoun(product)}</p>
+                <OptionDropdown options={options} value={variant?.id ?? null} onChange={o => chooseVariant(o.id)}
+                  noun={optionNoun(product)} fallbackImage={images?.[0]} />
+              </div>
+            )}
+
+            {withOptions && !dropdown && options.length > 0 && (
               <fieldset className="mb-5">
                 <legend className="text-muted text-xs uppercase tracking-widest mb-2">Choose an option</legend>
                 <div className="flex flex-wrap gap-2">
