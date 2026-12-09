@@ -100,6 +100,14 @@ describe.skipIf(SKIP)('Stock-take sessions contract', () => {
     expect(data).toEqual(expect.arrayContaining([{ qty_delta: -2, type: 'sale', ref_id: sale.data.id }]))
   })
 
+  it('the quick count (counter_set_stock) is for managers: staff on shift are refused', async () => {
+    const r = await c.clerk.rpc('counter_set_stock', {
+      p_product_id: p.spare, p_variant_id: null, p_counted: 3, p_reason: 'count', p_note: null, p_expected_old: null,
+    })
+    expect(r.error?.message).toMatch(/Managers only/)
+    expect(await stockOf(p.spare)).toBe(10)
+  })
+
   it('adjust_stock: manager only, reason required, logged', async () => {
     const byClerk = await c.clerk.rpc('adjust_stock', { p_product_id: p.spare, p_variant_id: null, p_qty_delta: -1, p_reason: 'damaged' })
     expect(byClerk.error?.message).toMatch(/Managers only/)

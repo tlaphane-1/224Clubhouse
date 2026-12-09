@@ -49,6 +49,8 @@ describe.skipIf(SKIP)('Stock-take and today summary contract', () => {
     for (const label of ['cashier', 'idle']) {
       mustSucceed(`staff ${label}`, await c.boss.rpc('admin_add_staff', { p_email: u[label].email, p_full_name: `Vitest ${label}` }))
     }
+    // Setting stock directly is for managers (20261209100000); the cashier here is one.
+    mustSucceed('manager', await c.boss.rpc('admin_set_staff_role', { p_user_id: u.cashier.id, p_role: 'manager' }))
     const selfie = `${TEST_TENANT}/${u.cashier.id}/${Date.now()}.jpg`
     mustSucceed('selfie', await c.cashier.storage.from('shift-selfies').upload(selfie, JPEG, { contentType: 'image/jpeg' }))
     selfies.push(selfie)

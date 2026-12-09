@@ -1261,7 +1261,7 @@ begin
 end;
 $function$;
 
--- counter_set_stock: from 20261125130000, plus the ledger tag.
+-- counter_set_stock: from 20261125130000, plus the ledger tag and a manager check.
 create or replace function public.counter_set_stock(
   p_product_id uuid, p_variant_id uuid, p_counted integer, p_reason text, p_note text,
   p_expected_old integer default null
@@ -1284,6 +1284,10 @@ begin
   end if;
   if not public.counter_on_shift() then
     raise exception 'Start your shift first';
+  end if;
+  -- SPEC (20261209100000): staff count through stock-take sessions; setting stock is for managers.
+  if not public.is_manager() then
+    raise exception 'Managers only';
   end if;
   if p_counted is null or p_counted < 0 or p_counted > 100000 then
     raise exception 'Enter a count from 0 to 100000';
