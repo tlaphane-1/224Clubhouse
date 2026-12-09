@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react'
-import { ALL_CATEGORY, CATEGORIES } from './categories'
-
-const chips = [ALL_CATEGORY, ...CATEGORIES]
+import { ALL_CATEGORY, visibleCategories } from './categories'
+import { useProducts } from '../../hooks/useProducts'
 
 export default function CategoryFilter({ active = 'all', onChange }) {
   const rowRef = useRef(null)
+  // All products (cached): decides whether store-specific tabs like Shisha show.
+  const { data: allProducts } = useProducts()
+  const chips = [ALL_CATEGORY, ...visibleCategories(allProducts)]
 
   // Arriving from a home-page tile (e.g. /store?category=merchandise) can leave
   // the active chip off-screen on a phone. Scroll the row — horizontally only,

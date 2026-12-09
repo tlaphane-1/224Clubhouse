@@ -3,6 +3,8 @@ import { Search } from 'lucide-react'
 import { useProducts } from '../../hooks/useProducts'
 import { formatZAR } from '../../utils/formatCurrency'
 import { productLine, pickerOptions } from '../../utils/counter'
+import OptionDropdown from '../../components/ui/OptionDropdown'
+import { usesDropdown, optionNoun } from '../../utils/optionPicker'
 
 // Tap-to-add product list for the counter (alternative to scanning labels).
 // Products with options show one button per option.
@@ -50,6 +52,12 @@ export default function ProductPicker({ onAdd }) {
                 ) : (
                   <div>
                     <p className="text-white text-sm py-2">{p.name}</p>
+                    {usesDropdown(variants) ? (
+                      <div className="pb-2">
+                        <OptionDropdown options={variants} value={null} onChange={v => onAdd(productLine(p, v))}
+                          noun={optionNoun(p)} fallbackImage={p.images?.[0]} compact />
+                      </div>
+                    ) : (
                     <div className="flex flex-wrap gap-2 pb-2">
                       {variants.map(v => (
                         <button key={v.id} type="button" disabled={v.stock_quantity < 1} onClick={() => onAdd(productLine(p, v))}
@@ -58,6 +66,7 @@ export default function ProductPicker({ onAdd }) {
                         </button>
                       ))}
                     </div>
+                    )}
                   </div>
                 )}
               </li>

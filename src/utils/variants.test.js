@@ -42,6 +42,13 @@ describe('variants helpers', () => {
     expect(toCartItem(product).variant_id).toBeUndefined()
   })
 
+  it("toCartItem shows the option's own picture first when it has one (a flavour's pack)", () => {
+    const shisha = { id: 's1', name: 'Amaren', price: 4500, images: ['hookah.jpg'],
+      product_variants: [{ id: 'm', label: 'Mint', price: 4500, stock_quantity: 5, image_url: 'mint.png' }] }
+    expect(toCartItem(shisha, shisha.product_variants[0]).images).toEqual(['mint.png', 'hookah.jpg'])
+    expect(toCartItem(product, product.product_variants[0]).images).toBeUndefined()
+  })
+
   it('lineName and cartLineKey', () => {
     expect(lineName({ name: 'OG Kush', variant_label: '1g' })).toBe('OG Kush — 1g')
     expect(lineName({ name: 'Lighter' })).toBe('Lighter')

@@ -47,6 +47,8 @@ export function toCartItem(product, variant = null) {
     variant_label: variant.label,
     price: variant.price,
     stock_quantity: variant.stock_quantity,
+    // A flavour's own pack shows in the cart instead of the product photo.
+    ...(variant.image_url ? { images: [variant.image_url, ...(base.images ?? [])] } : {}),
   }
 }
 
