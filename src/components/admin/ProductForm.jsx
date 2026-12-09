@@ -10,19 +10,26 @@ import toast from 'react-hot-toast'
 import { useQueryClient } from '@tanstack/react-query'
 import { Upload, X, Plus, Trash2 } from 'lucide-react'
 import { sortedVariants } from '../../utils/variants'
+import BarcodeField from './BarcodeField'
 
 const defaultForm = {
   name: '', description: '', price: '', category: 'flower',
   stock_quantity: '', is_available: true, is_member_only: false,
-  strain_type: '', thc_percentage: '', weight_grams: '', images: [],
+  strain_type: '', thc_percentage: '', weight_grams: '', images: [], barcode: '',
 }
 
 // Option rows are edited as strings (rands) and converted on save.
 const toOptionRow = (v) => ({
   id: v.id, label: v.label, price: (v.price / 100).toFixed(2),
-  stock_quantity: String(v.stock_quantity), is_available: v.is_available,
+  stock_quantity: String(v.stock_quantity), is_available: v.is_available, barcode: v.barcode ?? '',
+  loadedStock: v.stock_quantity,
 })
-const blankOption = () => ({ id: null, label: '', price: '', stock_quantity: '0', is_available: true })
+
+// Stock can change while the form is open (a sale, a stock take). Stock is only
+// written when it was edited here, and only if it is still what the form loaded,
+// so saving an unrelated edit never puts back an old number.
+const STALE_STOCK = 'Stock changed since you opened this product (a sale or stock take). Close it and open it again to see the new number.'
+const blankOption = () => ({ id: null, label: '', price: '', stock_quantity: '0', is_available: true, barcode: '' })
 
 function validateOptions(options) {
   const labels = new Set()
@@ -104,21 +111,24 @@ export default function ProductForm({ product, onClose }) {
       removedOptionIds.current = []
     }
     for (const [index, o] of options.entries()) {
+      const stock = parseInt(o.stock_quantity)
+      const stockEdited = !o.id || stock !== o.loadedStock
       const row = {
         product_id: productId,
         label: o.label.trim(),
         price: Math.round(parseFloat(o.price) * 100),
-        stock_quantity: parseInt(o.stock_quantity),
+        ...(stockEdited ? { stock_quantity: stock } : {}),
         is_available: o.is_available,
         sort_order: index,
+        barcode: o.barcode?.trim() || null,
       }
-      const { error } = await withTimeout(
-        o.id
-          ? supabase.from('product_variants').update(row).eq('id', o.id)
-          : supabase.from('product_variants').insert(row),
-        undefined, 'save options',
-      )
+      let query = o.id
+        ? supabase.from('product_variants').update(row).eq('id', o.id)
+        : supabase.from('product_variants').insert(row)
+      if (o.id && stockEdited) query = query.eq('stock_quantity', o.loadedStock)
+      const { data, error } = await withTimeout(query.select('id'), undefined, 'save options')
       if (error) throw error
+      if (o.id && !data?.length) throw new Error(STALE_STOCK)
     }
   }
 
@@ -134,6 +144,7 @@ export default function ProductForm({ product, onClose }) {
       // With options, the trigger owns price/stock. A NEW product still needs
       // starting values (price is NOT NULL); the first option write corrects them.
       const optionPrices = options.map(o => Math.round(parseFloat(o.price) * 100))
+      const stockEdited = !product || parseInt(form.stock_quantity) !== product.stock_quantity
       const derived = hasOptions
         ? (product ? {} : {
             price: Math.min(...optionPrices),
@@ -141,7 +152,7 @@ export default function ProductForm({ product, onClose }) {
           })
         : {
             price: Math.round(parseFloat(form.price) * 100),
-            stock_quantity: parseInt(form.stock_quantity),
+            ...(stockEdited ? { stock_quantity: parseInt(form.stock_quantity) } : {}),
           }
       const payload = {
         name: form.name,
@@ -155,13 +166,16 @@ export default function ProductForm({ product, onClose }) {
         thc_percentage: form.category === 'flower' ? parseFloat(form.thc_percentage) || null : null,
         weight_grams: form.category === 'flower' ? parseFloat(form.weight_grams) || null : null,
         slug: product ? product.slug : slugify(form.name),
+        // With options, each option carries its own barcode.
+        barcode: hasOptions ? null : (form.barcode?.trim() || null),
       }
 
       if (product) {
-        const { error } = await withTimeout(
-          supabase.from('products').update(payload).eq('id', product.id), undefined, 'save',
-        )
+        let query = supabase.from('products').update(payload).eq('id', product.id)
+        if (!hasOptions && stockEdited) query = query.eq('stock_quantity', product.stock_quantity)
+        const { data, error } = await withTimeout(query.select('id'), undefined, 'save')
         if (error) throw error
+        if (!data?.length) throw new Error(STALE_STOCK)
         await saveOptions(product.id)
         toast.success('Product updated')
       } else {
@@ -217,6 +231,11 @@ export default function ProductForm({ product, onClose }) {
         </div>
       </div>
 
+      {/* Barcode: on the product, or on each option when it has options */}
+      {!hasOptions && (
+        <BarcodeField id="product-barcode" value={form.barcode} onChange={v => set('barcode', v)} />
+      )}
+
       {/* Options (sizes / weights / flavours) */}
       <div className="p-4 bg-background rounded-lg border border-border">
         <div className="flex items-center justify-between gap-3 mb-1">
@@ -259,6 +278,9 @@ export default function ProductForm({ product, onClose }) {
                   className="focus-ring rounded-lg w-11 h-11 flex items-center justify-center text-muted hover:text-red-400 transition-colors">
                   <Trash2 size={16} />
                 </button>
+                <div className="col-span-2 sm:col-span-5">
+                  <BarcodeField id={`option-barcode-${i}`} label="Barcode" small value={o.barcode} onChange={v => setOption(i, 'barcode', v)} />
+                </div>
               </div>
             ))}
           </div>

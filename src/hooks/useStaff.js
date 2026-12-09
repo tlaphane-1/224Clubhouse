@@ -10,7 +10,7 @@ export function useStaffMembers() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('staff_members')
-        .select('user_id, full_name, active, created_at')
+        .select('user_id, full_name, active, role, created_at')
         .order('full_name')
       if (error) throw error
       return data
@@ -23,6 +23,18 @@ export function useAddStaff() {
   return useMutation({
     mutationFn: async ({ email, fullName }) => {
       const { error } = await supabase.rpc('admin_add_staff', { p_email: email, p_full_name: fullName })
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff'] }),
+  })
+}
+
+/** Owner: make someone a manager (finalise stock takes, adjust stock) or back to staff. */
+export function useSetStaffRole() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ userId, role }) => {
+      const { error } = await supabase.rpc('admin_set_staff_role', { p_user_id: userId, p_role: role })
       if (error) throw error
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff'] }),

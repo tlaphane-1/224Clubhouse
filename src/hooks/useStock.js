@@ -28,19 +28,14 @@ export function useSetStock() {
   })
 }
 
-/** Admin: the latest stock changes, with who made them. */
+/** Admin: the latest stock changes from the ledger (every sale, cancel, count and adjustment), with who made them. */
 export function useStockLog(limit = 100) {
   return useQuery({
     queryKey: ['stock-log', limit],
     queryFn: async () => {
-      const { data: rows, error } = await supabase
-        .from('stock_adjustments')
-        .select('id, product_name, variant_label, old_qty, new_qty, reason, note, user_name, created_at')
-        .order('created_at', { ascending: false })
-        .limit(limit)
+      const { data, error } = await supabase.rpc('recent_stock_movements', { p_limit: limit })
       if (error) throw error
-      // The name is saved on each row, so it stays right after someone leaves.
-      return rows.map(r => ({ ...r, who: r.user_name || 'Unknown' }))
+      return data
     },
   })
 }

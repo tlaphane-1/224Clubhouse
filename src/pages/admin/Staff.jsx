@@ -3,7 +3,7 @@ import { UserCheck, Plus, AlertTriangle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import AdminLayout from '../../components/admin/AdminLayout'
 import Modal from '../../components/ui/Modal'
-import { useStaffMembers, useAddStaff, useSetStaffActive } from '../../hooks/useStaff'
+import { useStaffMembers, useAddStaff, useSetStaffActive, useSetStaffRole } from '../../hooks/useStaff'
 import { tenant, adminTitle } from '../../tenant'
 
 // Admin → Staff: the accounts that can use the counter tablet and clock in.
@@ -51,11 +51,22 @@ function AddStaffForm({ onDone }) {
 export default function AdminStaff() {
   const { data: staff = [], isLoading, isError, refetch } = useStaffMembers()
   const setActive = useSetStaffActive()
+  const setRole = useSetStaffRole()
   const [adding, setAdding] = useState(false)
 
   useEffect(() => {
     document.title = adminTitle('Staff')
   }, [])
+
+  const toggleRole = async (s) => {
+    const role = s.role === 'manager' ? 'staff' : 'manager'
+    try {
+      await setRole.mutateAsync({ userId: s.user_id, role })
+      toast.success(role === 'manager' ? `${s.full_name} is now a manager` : `${s.full_name} is now staff`)
+    } catch (err) {
+      toast.error(err.message || 'Could not change the role')
+    }
+  }
 
   const toggle = async (s) => {
     try {
@@ -96,11 +107,20 @@ export default function AdminStaff() {
         ) : (
           staff.map(s => (
             <div key={s.user_id} className="border-b border-border/50 last:border-0 px-4 sm:px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-              <p className={`font-medium text-sm ${s.active ? 'text-white' : 'text-muted line-through'}`}>{s.full_name}</p>
-              <button type="button" onClick={() => toggle(s)} disabled={setActive.isPending}
-                className="focus-ring h-11 px-4 rounded-lg text-sm border border-border text-muted hover:text-white disabled:opacity-50">
-                {s.active ? 'Disable' : 'Enable'}
-              </button>
+              <div className="min-w-0">
+                <p className={`font-medium text-sm ${s.active ? 'text-white' : 'text-muted line-through'}`}>{s.full_name}</p>
+                <p className="text-muted text-xs">{s.role === 'manager' ? 'Manager: finalises stock takes and adjusts stock' : 'Staff'}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => toggleRole(s)} disabled={setRole.isPending || !s.active}
+                  className="focus-ring h-11 px-4 rounded-lg text-sm border border-border text-muted hover:text-white disabled:opacity-50">
+                  {s.role === 'manager' ? 'Make staff' : 'Make manager'}
+                </button>
+                <button type="button" onClick={() => toggle(s)} disabled={setActive.isPending}
+                  className="focus-ring h-11 px-4 rounded-lg text-sm border border-border text-muted hover:text-white disabled:opacity-50">
+                  {s.active ? 'Disable' : 'Enable'}
+                </button>
+              </div>
             </div>
           ))
         )}

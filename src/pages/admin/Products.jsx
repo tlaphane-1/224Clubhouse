@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Plus, Edit2, Trash2, ToggleLeft, ToggleRight, AlertTriangle, QrCode } from 'lucide-react'
+import { Plus, Edit2, Trash2, ToggleLeft, ToggleRight, AlertTriangle, QrCode, History } from 'lucide-react'
+import StockHistory from '../../components/admin/StockHistory'
 import { Link } from 'react-router-dom'
 import AdminLayout from '../../components/admin/AdminLayout'
 import Modal from '../../components/ui/Modal'
@@ -18,6 +19,7 @@ export default function Products() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editProduct, setEditProduct] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
+  const [historyProduct, setHistoryProduct] = useState(null)
   const queryClient = useQueryClient()
 
   useEffect(() => {
@@ -142,6 +144,12 @@ export default function Products() {
                     </td>
                     <td className="p-4">
                       <div className="flex items-center justify-end gap-2">
+                        {IN_STORE && (
+                          <button type="button" onClick={() => setHistoryProduct(product)} aria-label={`Stock history for ${product.name}`}
+                            className="focus-ring rounded-lg w-11 h-11 flex items-center justify-center text-muted hover:text-gold transition-colors">
+                            <History size={16} />
+                          </button>
+                        )}
                         <button onClick={() => openEdit(product)} className="text-muted hover:text-gold transition-colors p-1">
                           <Edit2 size={16} />
                         </button>
@@ -169,6 +177,10 @@ export default function Products() {
         size="lg"
       >
         <ProductForm product={editProduct} onClose={() => setModalOpen(false)} />
+      </Modal>
+
+      <Modal isOpen={!!historyProduct} onClose={() => setHistoryProduct(null)} title={historyProduct ? `Stock: ${historyProduct.name}` : 'Stock'} size="md">
+        {historyProduct && <StockHistory product={historyProduct} />}
       </Modal>
     </AdminLayout>
   )
