@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LogOut, LayoutGrid } from 'lucide-react'
+import { LogOut, LayoutGrid, LayoutDashboard } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
 import { useMyOpenShift } from '../../hooks/useShifts'
 import BrandLogo from '../../components/ui/BrandLogo'
@@ -21,7 +21,7 @@ const TABS = [
 // Sale: ring up in-store sales. Stock: stock-take. Today: live sales.
 // Shift: selfie clock-in/out.
 export default function Counter() {
-  const { user, signOut } = useAuth()
+  const { user, signOut, isAdmin } = useAuth()
   const shift = useMyOpenShift()
   const [tab, setTab] = useState(null)
   // Default: Sale when on shift, otherwise Shift (until the cashier picks a tab).
@@ -39,7 +39,14 @@ export default function Counter() {
             <BrandLogo className="h-10 w-auto" />
             <h1 className="font-heading text-xl text-white uppercase tracking-widest">Counter</h1>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center justify-end gap-1">
+          {/* Managers and the owner (is_admin) can jump to the admin area. */}
+          {isAdmin && (
+            <Link to="/admin/dashboard"
+              className="focus-ring rounded-lg min-h-11 px-3 inline-flex items-center gap-2 text-gold hover:text-gold-light text-xs uppercase tracking-widest">
+              <LayoutDashboard size={16} aria-hidden="true" /> Admin
+            </Link>
+          )}
           <Link to="/table"
             className="focus-ring rounded-lg min-h-11 px-3 inline-flex items-center gap-2 text-muted hover:text-white text-xs uppercase tracking-widest">
             <LayoutGrid size={16} aria-hidden="true" /> Table mode
