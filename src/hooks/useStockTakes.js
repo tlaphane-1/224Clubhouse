@@ -44,6 +44,8 @@ export function useStockTakeReview(stockTakeId) {
     queryFn: () => rpc('stock_take_review', { p_stock_take_id: stockTakeId }),
     enabled: !!stockTakeId,
     refetchInterval: 8_000,
+    // Always fresh when a screen opens: another phone may have scanned seconds ago.
+    staleTime: 0,
   })
 }
 
