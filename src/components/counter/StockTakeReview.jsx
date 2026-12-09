@@ -39,6 +39,12 @@ export default function StockTakeReview({ take, isManager, onScan, onBack }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
   }
 
+  // Re-read the counts before asking, so the numbers in the question are current.
+  const askFinalise = async () => {
+    await review.refetch()
+    setConfirming(true)
+  }
+
   const doFinalise = async () => {
     try {
       const res = await finalise.mutateAsync({ stockTakeId: take.id, uncountedAsZero: zero })
@@ -149,7 +155,7 @@ export default function StockTakeReview({ take, isManager, onScan, onBack }) {
 
         {isManager && open && (
           <div className="flex flex-wrap gap-2 pt-2">
-            <button type="button" onClick={() => setConfirming(true)} className="btn-gold min-h-11 px-6">Finalise &amp; update stock</button>
+            <button type="button" onClick={askFinalise} disabled={review.isFetching} className="btn-gold min-h-11 px-6">Finalise &amp; update stock</button>
             <button type="button" onClick={() => setCancelling(true)} className="btn-outline min-h-11 px-4 text-xs uppercase tracking-widest">Cancel stock take</button>
           </div>
         )}
