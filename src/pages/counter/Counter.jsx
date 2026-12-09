@@ -6,7 +6,7 @@ import { useMyOpenShift } from '../../hooks/useShifts'
 import BrandLogo from '../../components/ui/BrandLogo'
 import ShiftPanel from '../../components/counter/ShiftPanel'
 import SalePanel from '../../components/counter/SalePanel'
-import StockPanel from '../../components/counter/StockPanel'
+import StockTakesPanel from '../../components/counter/StockTakesPanel'
 import TodayPanel from '../../components/counter/TodayPanel'
 import { pageTitle } from '../../tenant'
 
@@ -66,7 +66,7 @@ export default function Counter() {
         </div>
 
         {active === 'sale' && <SalePanel onShift={!!shift.data} onGoToShift={() => setTab('shift')} />}
-        {active === 'stock' && <StockPanel onShift={!!shift.data} onGoToShift={() => setTab('shift')} />}
+        {active === 'stock' && <StockTakesPanel onShift={!!shift.data} onGoToShift={() => setTab('shift')} />}
         {active === 'today' && <TodayPanel />}
         {active === 'shift' && <div className="max-w-lg"><ShiftPanel /></div>}
       </div>
