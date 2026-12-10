@@ -15,6 +15,8 @@ import WhatsAppButton from '../../components/ui/WhatsAppButton'
 import { tenant, adminTitle, IN_STORE } from '../../tenant'
 import TodayPanel from '../../components/counter/TodayPanel'
 import { useAuth } from '../../context/useAuth'
+import StaffPerformance from '../../components/admin/StaffPerformance'
+import { todaySast } from '../../utils/shifts'
 
 export default function Dashboard() {
   const { data: orders, isError, refetch } = useOrders()
@@ -53,6 +55,14 @@ export default function Dashboard() {
 
       {/* In-store stores: today's sales, refreshing every 30 seconds. */}
       {IN_STORE && <div className="mb-8"><TodayPanel compact /></div>}
+
+      {/* In-store stores: who worked and sold what today. */}
+      {IN_STORE && (
+        <section className="bg-surface border border-border rounded-xl p-4 sm:p-6 mb-8" aria-labelledby="dash-hours-sales">
+          <h2 id="dash-hours-sales" className="font-heading text-lg font-semibold text-white mb-4">Hours &amp; sales today</h2>
+          <StaffPerformance from={todaySast()} to={todaySast()} />
+        </section>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
