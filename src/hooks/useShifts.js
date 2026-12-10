@@ -70,7 +70,7 @@ export function useShiftsForDay(dateIso) {
       const { from, to } = dayBoundsSast(dateIso)
       const { data: shifts, error } = await supabase
         .from('shifts')
-        .select('id, user_id, started_at, ended_at, selfie_path')
+        .select('id, user_id, started_at, ended_at, selfie_path, auto_closed')
         // That day's shifts, plus any still open from an earlier day.
         .or(shiftsDayFilter(from, to))
       if (error) throw error

@@ -83,6 +83,12 @@ export default function AdminShifts() {
                   {formatSastTime(s.started_at)} – {s.ended_at ? formatSastTime(s.ended_at) : 'now'} · {shiftDuration(s.started_at, s.ended_at)}
                 </p>
               </div>
+              {s.auto_closed && (
+                <span className="shrink-0 text-xs px-2 py-1 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-500/20"
+                  title="They did not clock out; the shift was ended automatically at closing">
+                  Auto clock-out
+                </span>
+              )}
               {!s.ended_at && (
                 <div className="flex flex-col items-end gap-2 shrink-0">
                   <span className="text-xs px-2 py-1 rounded-full bg-green-500/10 text-green-400 border border-green-500/20">Still on shift</span>
