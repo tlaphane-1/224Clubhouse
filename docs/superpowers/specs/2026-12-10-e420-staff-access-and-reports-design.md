@@ -63,16 +63,17 @@ daily stock and sales report that someone can save as a PDF or send on WhatsApp.
 ### 2. Client
 
 - `AuthContext`: add `canRunShop` from `rpc('can_run_shop')`, only when `IN_STORE` (same as `isStaff`).
-- `App.jsx`: `/admin/dashboard`, `/admin/products`, `/admin/orders` (and the new report route) accept
+- `App.jsx`: `/admin/dashboard`, `/admin/products`, `/admin/orders`, `/admin/labels` (and the new report route) accept
   `isAdmin || canRunShop`; every other admin route stays admin-only.
-- `AdminLayout`: when the user is not an admin, the menu shows only Dashboard, Products, Orders, Daily report, and
+- `AdminLayout`: when the user is not an admin, the menu shows only Dashboard, Products, Orders, Labels, Daily report, and
   a **Back to counter** link. Admins see the menu as today.
 - Counter screen (`Counter.jsx`): when `canRunShop`, show **Products / Orders / Dashboard** links next to the
   Sale/Stock/Today/Shift tabs (they open the admin pages; the existing Admin button stays for admins).
 - Pages that hide admin-only bits must not show controls that would fail for cashiers (e.g. links to Reports or
   Stock from the dashboard are hidden for non-admins).
-- **Builder's call (mine):** the Products page's link to **Print labels** (`/admin/labels`) is hidden for
-  cashiers (outside the three pages). Barcodes can still be scanned/typed in the product form.
+- **Owner (2026-12-10): cashiers also get Print labels** (`/admin/labels`) — "they need the barcodes". The page
+  only reads the public product list, so it needs no server change: add it to the `canRunShop` routes and the
+  cashier menu.
 - Products.jsx toggle/delete currently ignore the update error; fix so a refusal shows an error instead of nothing.
 
 Counter header sketch (phone, 390px):
