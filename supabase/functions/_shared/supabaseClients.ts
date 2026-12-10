@@ -58,6 +58,17 @@ export async function callerIsServiceRole(authHeader: string): Promise<boolean> 
   return !error
 }
 
+/**
+ * True for an admin, or for an active cashier of a store whose cashiers run
+ * the shop (tenants.staff_run_shop, E420). Same store-scoping caveat as
+ * callerIsAdmin: pair it with callerTenant().
+ */
+export async function callerCanRunShop(authHeader: string): Promise<boolean> {
+  const { data, error } = await callerClient(authHeader).rpc('can_run_shop')
+  if (error) return false
+  return data === true
+}
+
 /** True only for a caller whose JWT resolves to a row in admin_users. */
 export async function callerIsAdmin(authHeader: string): Promise<boolean> {
   const { data, error } = await callerClient(authHeader).rpc('is_admin')

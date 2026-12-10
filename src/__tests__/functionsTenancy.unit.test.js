@@ -87,10 +87,23 @@ describe('telegram-connect stays in the caller\'s store', () => {
 describe('every admin-gated function checks the caller\'s store', () => {
   const fns = ['admin-create-driver', 'geocode-order', 'send-driver-welcome', 'send-membership-email', 'send-payment-email', 'send-status-email', 'telegram-connect']
 
+  // The Orders page sends these when a cashier of a run-the-shop store (E420)
+  // changes an order, so they accept can_run_shop(); the rest stay admin-only.
+  const shopFns = ['send-payment-email', 'send-status-email']
+
   it.each(fns)('%s resolves the caller\'s store', (fn) => {
     const src = source(fn)
-    expect(src).toMatch(/callerIsAdmin\(/)
+    expect(src).toMatch(shopFns.includes(fn) ? /callerCanRunShop\(/ : /callerIsAdmin\(/)
     expect(src).toMatch(/callerTenant\(authHeader\)/)
+  })
+
+  it.each(shopFns)('%s no longer requires is_admin (cashiers of a run-the-shop store)', (fn) => {
+    expect(source(fn)).not.toMatch(/callerIsAdmin\(/)
+  })
+
+  it('callerCanRunShop asks the database (can_run_shop) under the caller\'s JWT', () => {
+    const shared = readFileSync(path.join(ROOT, 'supabase/functions/_shared/supabaseClients.ts'), 'utf8')
+    expect(shared).toMatch(/export async function callerCanRunShop\(authHeader: string\)[\s\S]*?callerClient\(authHeader\)\.rpc\('can_run_shop'\)/)
   })
 
   it('geocode-order only lets an admin of the order\'s store read or write its map point', () => {

@@ -12,6 +12,7 @@ import { formatZAR } from './formatCurrency'
 import { lineName } from './variants'
 import { labelsFor } from './orderStatus'
 import { tenant, FULFILMENT } from '../tenant'
+import { formatMinutes } from './staffPerformance'
 
 const SITE = tenant.domain.siteUrl
 
@@ -116,5 +117,41 @@ export function dailySummaryMessage(s, mode = FULFILMENT) {
     lines.push('', '⚠️ *Low stock*', ...s.low_stock.map(l => `• ${l.name}: ${l.left === 0 ? 'SOLD OUT' : `${l.left} left`}`))
   }
   lines.push('', `${SITE}/admin/dashboard`)
+  return lines.join('\n')
+}
+
+/**
+ * The daily stock & sales report as WhatsApp text (from daily_report). Empty
+ * sections are left out; top items stop at 10; low stock lists sold-out and
+ * <= 5 left. Ends with the printable report's link.
+ */
+export function dailyReportMessage(r, mode = FULFILMENT) {
+  const pay = labelsFor(mode).payment
+  const s = r.sales
+  const lines = [
+    `📊 *${tenant.shortName} daily report — ${r.day}*`,
+    `🧾 ${s.count} sales · ${formatZAR(s.total_cents)}`,
+    `🏪 Counter ${formatZAR(s.counter_cents)} · 🌐 Online ${formatZAR(s.online_cents)}`,
+  ]
+  if (s.by_method?.length) {
+    lines.push('', '💵 *By payment*', ...s.by_method.map(m => `• ${pay[m.method] ?? m.method}: ${m.count} · ${formatZAR(m.cents)}`))
+  }
+  if (r.staff?.length) {
+    lines.push('', '👥 *Staff*', ...r.staff.map(p =>
+      `• ${p.full_name}: ${formatMinutes(p.minutes_worked)} · ${p.sales_count} sales · ${formatZAR(p.sales_cents)}${p.open_since ? ' (not clocked out)' : ''}`))
+  }
+  if (s.items?.length) {
+    lines.push('', '🔝 *Top items*', ...s.items.slice(0, 10).map(i => `• ${i.name}${i.option ? ` — ${i.option}` : ''} × ${i.qty}`))
+  }
+  if (r.stock === null || r.stock === undefined) {
+    lines.push('', `📦 Stock history starts ${r.ledger_from}`)
+  } else {
+    const low = r.stock.filter(i => i.low)
+    if (low.length) {
+      lines.push('', '⚠️ *Low stock*', ...low.map(i =>
+        `• ${i.name}${i.option ? ` — ${i.option}` : ''}: ${Number(i.closing) <= 0 ? 'SOLD OUT' : `${i.closing} left`}`))
+    }
+  }
+  lines.push('', `${SITE}/admin/report/${r.day}`)
   return lines.join('\n')
 }

@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, ChartColumn, Activity, Truck, Bell, Package, ShoppingCart, Calendar, Crown, Ticket, Star, Mail, Newspaper, LogOut, Menu, X, UserCheck, Clock, ClipboardList } from 'lucide-react'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { LayoutDashboard, ChartColumn, Activity, Truck, Bell, Package, ShoppingCart, Calendar, Crown, Ticket, Star, Mail, Newspaper, LogOut, Menu, X, UserCheck, Clock, ClipboardList, Printer, ArrowLeft, FileText } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
 import BrandLogo from '../ui/BrandLogo'
 import { tenant, IS_COLLECT, IN_STORE } from '../../tenant'
+import { adminNavFor } from '../../utils/adminAccess'
 
 const navItems = [
   { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -18,6 +19,8 @@ const navItems = [
     { to: '/admin/staff', icon: UserCheck, label: 'Staff' },
     { to: '/admin/shifts', icon: Clock, label: 'Shifts' },
     { to: '/admin/stock', icon: ClipboardList, label: 'Stock' },
+    { to: '/admin/labels', icon: Printer, label: 'Labels' },
+    { to: '/admin/report', icon: FileText, label: 'Daily report' },
   ] : []),
   { to: '/admin/events', icon: Calendar, label: 'Events' },
   { to: '/admin/memberships', icon: Crown, label: 'Memberships' },
@@ -30,7 +33,10 @@ const navItems = [
 ]
 
 export default function AdminLayout({ children }) {
-  const { user, signOut } = useAuth()
+  const { user, signOut, isAdmin, canRunShop } = useAuth()
+  // Cashiers of a run-the-shop store see only their pages (adminAccess.js).
+  const items = adminNavFor({ isAdmin, canRunShop }, navItems)
+  const cashier = !isAdmin && canRunShop
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
 
@@ -48,7 +54,14 @@ export default function AdminLayout({ children }) {
       </div>
 
       <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-        {navItems.map(({ to, icon: Icon, label }) => (
+        {cashier && (
+          <Link to="/counter" onClick={onNavigate}
+            className="focus-ring flex items-center gap-3 px-4 py-3 mb-2 rounded-lg text-sm font-medium text-muted hover:text-white hover:bg-border border-b border-border transition-all duration-200">
+            <ArrowLeft size={18} aria-hidden="true" />
+            Back to counter
+          </Link>
+        )}
+        {items.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}

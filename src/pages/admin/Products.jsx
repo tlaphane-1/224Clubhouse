@@ -28,7 +28,10 @@ export default function Products() {
 
   const handleToggleAvailable = async (product) => {
     try {
-      await supabase.from('products').update({ is_available: !product.is_available }).eq('id', product.id)
+      // RLS refuses by matching no rows (no error), so check a row came back.
+      const { data, error } = await supabase.from('products')
+        .update({ is_available: !product.is_available }).eq('id', product.id).select('id')
+      if (error || !data?.length) throw error ?? new Error('Not allowed')
       queryClient.invalidateQueries({ queryKey: ['products'] })
     } catch {
       toast.error('Failed to update product')
@@ -39,8 +42,8 @@ export default function Products() {
     if (!window.confirm('Delete this product? This cannot be undone.')) return
     setDeletingId(id)
     try {
-      const { error } = await supabase.from('products').delete().eq('id', id)
-      if (error) throw error
+      const { data, error } = await supabase.from('products').delete().eq('id', id).select('id')
+      if (error || !data?.length) throw error ?? new Error('Not allowed')
       queryClient.invalidateQueries({ queryKey: ['products'] })
       toast.success('Product deleted')
     } catch {
@@ -136,8 +139,11 @@ export default function Products() {
                     </td>
                     <td className="p-4 text-center">
                       <button
+                        type="button"
                         onClick={() => handleToggleAvailable(product)}
-                        className={`transition-colors ${product.is_available ? 'text-green-400 hover:text-red-400' : 'text-muted hover:text-green-400'}`}
+                        aria-pressed={product.is_available}
+                        aria-label={`${product.name} on sale`}
+                        className={`focus-ring rounded-lg w-11 h-11 inline-flex items-center justify-center transition-colors ${product.is_available ? 'text-green-400 hover:text-red-400' : 'text-muted hover:text-green-400'}`}
                       >
                         {product.is_available ? <ToggleRight size={22} /> : <ToggleLeft size={22} />}
                       </button>
@@ -150,13 +156,16 @@ export default function Products() {
                             <History size={16} />
                           </button>
                         )}
-                        <button onClick={() => openEdit(product)} className="text-muted hover:text-gold transition-colors p-1">
+                        <button type="button" onClick={() => openEdit(product)} aria-label={`Edit ${product.name}`}
+                          className="focus-ring rounded-lg w-11 h-11 flex items-center justify-center text-muted hover:text-gold transition-colors">
                           <Edit2 size={16} />
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleDelete(product.id)}
                           disabled={deletingId === product.id}
-                          className="text-muted hover:text-red-400 transition-colors p-1 disabled:opacity-50"
+                          aria-label={`Delete ${product.name}`}
+                          className="focus-ring rounded-lg w-11 h-11 flex items-center justify-center text-muted hover:text-red-400 transition-colors disabled:opacity-50"
                         >
                           <Trash2 size={16} />
                         </button>

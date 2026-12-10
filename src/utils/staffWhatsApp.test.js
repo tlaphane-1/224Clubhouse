@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import {
   toWhatsAppNumber, shareLink, chatLink, orderMessage, eftCheckMessage,
-  driverJobMessage, deliveryUpdateMessage, dailySummaryMessage,
+  driverJobMessage, deliveryUpdateMessage, dailySummaryMessage, dailyReportMessage,
 } from './staffWhatsApp'
+import { formatZAR } from './formatCurrency'
+import { tenant } from '../tenant'
 
 const order = {
   order_number: '224-ABC123',
@@ -89,5 +91,64 @@ describe('messages in a collect store', () => {
     const m = dailySummaryMessage(base, 'collect')
     expect(m).toContain('1 collected')
     expect(m).not.toMatch(/deliver/i)
+  })
+})
+
+describe('daily report message', () => {
+  const report = {
+    day: '2026-12-10',
+    ledger_from: '2026-12-09',
+    sales: {
+      count: 4, total_cents: 63000, counter_cents: 45000, online_cents: 18000,
+      by_method: [{ method: 'cash_on_delivery', count: 3, cents: 45000 }, { method: 'eft', count: 1, cents: 18000 }],
+      items: Array.from({ length: 12 }, (_, i) => ({ name: `Item ${i + 1}`, option: i === 0 ? '3.5g' : null, qty: 12 - i, cents: 1000 })),
+    },
+    staff: [
+      { user_id: 'a', full_name: 'Lerato', minutes_worked: 485, sales_count: 3, sales_cents: 45000, open_since: null },
+      { user_id: 'b', full_name: 'Owner', minutes_worked: 0, sales_count: 0, sales_cents: 0, open_since: '2026-12-10T06:00:00Z' },
+    ],
+    stock: [
+      { name: 'Gelato', option: '1g', closing: 0, low: true },
+      { name: 'Runtz', option: null, closing: 4, low: true },
+      { name: 'Haze', option: null, closing: 30, low: false },
+    ],
+  }
+
+  it('is the exact WhatsApp text: totals, payment split, staff, top 10 items, low stock, link', () => {
+    expect(dailyReportMessage(report, 'collect')).toBe([
+      `📊 *${tenant.shortName} daily report — 2026-12-10*`,
+      `🧾 4 sales · ${formatZAR(63000)}`,
+      `🏪 Counter ${formatZAR(45000)} · 🌐 Online ${formatZAR(18000)}`,
+      '',
+      '💵 *By payment*',
+      `• Cash on Collection: 3 · ${formatZAR(45000)}`,
+      `• EFT (Bank Transfer): 1 · ${formatZAR(18000)}`,
+      '',
+      '👥 *Staff*',
+      `• Lerato: 8h 05m · 3 sales · ${formatZAR(45000)}`,
+      `• Owner: 0h 00m · 0 sales · ${formatZAR(0)} (not clocked out)`,
+      '',
+      '🔝 *Top items*',
+      '• Item 1 — 3.5g × 12',
+      ...Array.from({ length: 9 }, (_, i) => `• Item ${i + 2} × ${11 - i}`),
+      '',
+      '⚠️ *Low stock*',
+      '• Gelato — 1g: SOLD OUT',
+      '• Runtz: 4 left',
+      '',
+      `${tenant.domain.siteUrl}/admin/report/2026-12-10`,
+    ].join('\n'))
+  })
+
+  it('leaves out empty sections and says when stock history has not started', () => {
+    const m = dailyReportMessage({
+      ...report, day: '2026-12-01', stock: null,
+      sales: { count: 0, total_cents: 0, counter_cents: 0, online_cents: 0, by_method: [], items: [] }, staff: [],
+    }, 'collect')
+    expect(m).not.toContain('*By payment*')
+    expect(m).not.toContain('*Staff*')
+    expect(m).not.toContain('*Top items*')
+    expect(m).not.toContain('*Low stock*')
+    expect(m).toContain('📦 Stock history starts 2026-12-09')
   })
 })

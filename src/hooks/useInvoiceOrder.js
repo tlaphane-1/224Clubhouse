@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/useAuth'
+import { seesAllOrders } from '../utils/adminAccess'
 
 /**
  * One order for the printable invoice at /orders/:id/invoice. `orderId` is
@@ -16,12 +17,14 @@ import { useAuth } from '../context/useAuth'
  * key change refetches with the admin shape. Returns null when not found.
  */
 export function useInvoiceOrder(orderId) {
-  const { user, isAdmin } = useAuth()
+  const { user, isAdmin, canRunShop } = useAuth()
+  // Admins and E420 cashiers (canRunShop) open any order of their store.
+  const all = seesAllOrders({ isAdmin, canRunShop })
   return useQuery({
-    queryKey: ['invoice-order', user?.id, isAdmin, orderId],
+    queryKey: ['invoice-order', user?.id, all, orderId],
     queryFn: async () => {
       let query = supabase.from('orders').select('*').eq('id', orderId)
-      if (!isAdmin) query = query.eq('user_id', user.id)
+      if (!all) query = query.eq('user_id', user.id)
       const { data, error } = await query.maybeSingle()
       if (error) throw error
       return data

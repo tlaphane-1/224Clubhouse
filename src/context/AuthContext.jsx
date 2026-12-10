@@ -15,6 +15,9 @@ export function AuthProvider({ children }) {
   // Counter / shift access (is_staff() — staff_members, or the store's admin).
   // UI only; the shift and counter RPCs enforce it server-side.
   const [isStaff, setIsStaff] = useState(false)
+  // Cashiers of a run-the-shop store (E420) may use Products, Orders, Dashboard,
+  // Labels and the daily report (can_run_shop()). UI only; RLS enforces it.
+  const [canRunShop, setCanRunShop] = useState(false)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -62,6 +65,16 @@ export function AuthProvider({ children }) {
       }
     }
 
+    async function resolveShop(session) {
+      if (!session?.user || !IN_STORE) return false
+      try {
+        const { data, error } = await supabase.rpc('can_run_shop')
+        return !error && data === true
+      } catch {
+        return false
+      }
+    }
+
     // Initial load. `loading` is ALWAYS cleared (finally), and the admin check
     // is time-boxed, so the ProtectedRoute spinner can never spin forever — a
     // failed/slow check just falls back to "not admin" (bounce to login).
@@ -75,10 +88,11 @@ export function AuthProvider({ children }) {
           await supabase.auth.signOut({ scope: 'local' })
           session = null
         }
-        const [admin, driver, staff] = await Promise.all([
+        const [admin, driver, staff, shop] = await Promise.all([
           withTimeout(resolveAdmin(session), 8000, false),
           withTimeout(resolveDriver(session), 8000, false),
           withTimeout(resolveStaff(session), 8000, false),
+          withTimeout(resolveShop(session), 8000, false),
         ])
         if (!active) return
         setSession(session)
@@ -86,6 +100,7 @@ export function AuthProvider({ children }) {
         setIsAdmin(admin)
         setIsDriver(driver)
         setIsStaff(staff)
+        setCanRunShop(shop)
       } catch {
         if (active) setIsAdmin(false)
       } finally {
@@ -109,6 +124,7 @@ export function AuthProvider({ children }) {
         setIsAdmin(false)
         setIsDriver(false)
         setIsStaff(false)
+        setCanRunShop(false)
         setTimeout(() => { supabase.auth.signOut({ scope: 'local' }) }, 0)
         return
       }
@@ -120,14 +136,16 @@ export function AuthProvider({ children }) {
         setIsAdmin(false)
         setIsDriver(false)
         setIsStaff(false)
+        setCanRunShop(false)
         return
       }
       setTimeout(async () => {
-        const [admin, driver, staff] = await Promise.all([resolveAdmin(session), resolveDriver(session), resolveStaff(session)])
+        const [admin, driver, staff, shop] = await Promise.all([resolveAdmin(session), resolveDriver(session), resolveStaff(session), resolveShop(session)])
         if (active) {
           setIsAdmin(admin)
           setIsDriver(driver)
           setIsStaff(staff)
+          setCanRunShop(shop)
         }
       }, 0)
     })
@@ -154,13 +172,15 @@ export function AuthProvider({ children }) {
       supabase.rpc(rpc),
       new Promise(resolve => setTimeout(() => resolve({ data: false }), 8000)),
     ]).then(res => res?.data === true, () => false)
-    const [admin, driver, staff] = await Promise.all([
-      timeBoxed('is_admin'), timeBoxed('is_driver'), IN_STORE ? timeBoxed('is_staff') : false,
+    const [admin, driver, staff, shop] = await Promise.all([
+      timeBoxed('is_admin'), timeBoxed('is_driver'),
+      IN_STORE ? timeBoxed('is_staff') : false, IN_STORE ? timeBoxed('can_run_shop') : false,
     ])
     setIsAdmin(admin)
     setIsDriver(driver)
     setIsStaff(staff)
-    return { ...data, isAdmin: admin, isDriver: driver, isStaff: staff }
+    setCanRunShop(shop)
+    return { ...data, isAdmin: admin, isDriver: driver, isStaff: staff, canRunShop: shop }
   }
 
   // Email confirmation is ON in Supabase Auth, so signUp returns NO session —
@@ -220,6 +240,7 @@ export function AuthProvider({ children }) {
     setIsAdmin(false)
     setIsDriver(false)
     setIsStaff(false)
+    setCanRunShop(false)
     setUser(null)
     setSession(null)
     // Shared-device privacy: the cart must not survive sign-out. Clear the
@@ -230,7 +251,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, signIn, signUp, resendConfirmation, resetPassword, updatePassword, signOut, isAdmin, isDriver, isStaff }}>
+    <AuthContext.Provider value={{ user, session, loading, signIn, signUp, resendConfirmation, resetPassword, updatePassword, signOut, isAdmin, isDriver, isStaff, canRunShop }}>
       {children}
     </AuthContext.Provider>
   )

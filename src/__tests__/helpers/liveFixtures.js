@@ -459,6 +459,27 @@ export async function ensureTestTenant(admin) {
   ))
 }
 
+/**
+ * A store whose cashiers run the shop (tenants.staff_run_shop = true), like E420.
+ * Separate from TEST_TENANT on purpose: other suites assert that plain staff of
+ * vitest-b are refused admin writes, which this flag would change.
+ */
+export const SHOP_TENANT = 'vitest-shop'
+
+export async function ensureShopTenant(admin) {
+  mustSucceed('ensure shop tenant', await withRetry('ensureShopTenant', () =>
+    admin.from('tenants').upsert({
+      slug: SHOP_TENANT,
+      name: 'Vitest Shop',
+      order_prefix: 'VTS',
+      min_age: 18,
+      active: false,
+      upload_folder: SHOP_TENANT,
+      staff_run_shop: true,
+    }, { onConflict: 'slug' }),
+  ))
+}
+
 /** An anonymous client that sends `x-tenant: <slug>` on every request. */
 export const tenantClient = (slug) =>
   createClient(URL, ANON, {

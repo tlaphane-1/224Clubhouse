@@ -6,6 +6,7 @@ import toast from 'react-hot-toast'
 import { useShiftsForDay, useSelfieUrl, useAdminEndShift } from '../../hooks/useShifts'
 import { formatSastTime, shiftDuration, sortShifts, todaySast } from '../../utils/shifts'
 import { adminTitle } from '../../tenant'
+import StaffPerformance from '../../components/admin/StaffPerformance'
 
 // Admin → Shifts: who clocked in on a day, when, for how long, with the
 // selfie they took. Selfies are private; links last 10 minutes.
@@ -24,6 +25,9 @@ function Selfie({ path, name, onOpen }) {
 export default function AdminShifts() {
   const [day, setDay] = useState(() => todaySast())
   const [openUrl, setOpenUrl] = useState(null)
+  // Hours & sales range (South African days), today by default.
+  const [from, setFrom] = useState(() => todaySast())
+  const [to, setTo] = useState(() => todaySast())
   const { data, isLoading, isError, refetch } = useShiftsForDay(day)
   const shifts = useMemo(() => sortShifts(data ?? []), [data])
   const endShift = useAdminEndShift()
@@ -92,6 +96,30 @@ export default function AdminShifts() {
           ))
         )}
       </div>
+
+      <section className="bg-surface border border-border rounded-xl p-4 sm:p-6 mt-8" aria-labelledby="hours-sales">
+        <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
+          <div>
+            <h2 id="hours-sales" className="font-heading text-xl font-semibold text-white">Hours &amp; sales</h2>
+            <p className="text-muted text-xs mt-1">Hours from clock-ins; sales rung up at the counter.</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <div>
+              <label htmlFor="perf-from" className="block text-muted text-xs uppercase tracking-widest mb-1.5">From</label>
+              <input id="perf-from" type="date" className="input-base text-sm min-h-11" value={from} max={to}
+                onChange={(e) => e.target.value && setFrom(e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="perf-to" className="block text-muted text-xs uppercase tracking-widest mb-1.5">To</label>
+              <input id="perf-to" type="date" className="input-base text-sm min-h-11" value={to} min={from} max={todaySast()}
+                onChange={(e) => e.target.value && setTo(e.target.value)} />
+            </div>
+          </div>
+        </div>
+        {from <= to
+          ? <StaffPerformance from={from} to={to} />
+          : <p className="text-red-400 text-sm">The From date must be on or before the To date.</p>}
+      </section>
 
       <Modal isOpen={!!openUrl} onClose={() => setOpenUrl(null)} title="Shift selfie" size="sm">
         {openUrl && <img src={openUrl} alt="Shift selfie" className="w-full rounded-xl" />}

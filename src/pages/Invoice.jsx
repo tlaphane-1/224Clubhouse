@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Download, FileText, AlertTriangle } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
 import { useInvoiceOrder } from '../hooks/useInvoiceOrder'
+import { seesAllOrders } from '../utils/adminAccess'
 import { formatZAR } from '../utils/formatCurrency'
 import { statusLabel, paymentLabel } from '../utils/orderStatus'
 import { BANK_DETAILS } from '../utils/bankDetails'
@@ -26,7 +27,7 @@ const BUSINESS = {
 // print dialog → "Save as PDF", and document.title becomes the file name.
 export default function Invoice() {
   const { id } = useParams()
-  const { user, isAdmin, loading: authLoading } = useAuth()
+  const { user, isAdmin, canRunShop, loading: authLoading } = useAuth()
   const { data: order, isLoading, isError, refetch } = useInvoiceOrder(id)
 
   useEffect(() => {
@@ -49,7 +50,7 @@ export default function Invoice() {
 
   // An admin opening another customer's invoice (from /admin/orders) can't use
   // /orders/:id — that page only loads the viewer's own orders.
-  const backToAdmin = isAdmin && order.user_id !== user.id
+  const backToAdmin = seesAllOrders({ isAdmin, canRunShop }) && order.user_id !== user.id
   const backHref = backToAdmin ? '/admin/orders' : `/orders/${order.id}`
   const backLabel = backToAdmin ? 'Back to orders' : 'Back to order'
 

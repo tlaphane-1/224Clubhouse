@@ -14,11 +14,16 @@ import { shareLink, dailySummaryMessage } from '../../utils/staffWhatsApp'
 import WhatsAppButton from '../../components/ui/WhatsAppButton'
 import { tenant, adminTitle, IN_STORE } from '../../tenant'
 import TodayPanel from '../../components/counter/TodayPanel'
+import { useAuth } from '../../context/useAuth'
+import StaffPerformance from '../../components/admin/StaffPerformance'
+import { todaySast } from '../../utils/shifts'
 
 export default function Dashboard() {
   const { data: orders, isError, refetch } = useOrders()
   const { data: products, isError: productsError, refetch: refetchProducts } = useAllProducts()
   const { data: summary } = useDailySummary()
+  // Cashiers (E420) see this page too, but not Reports: hide links to it.
+  const { isAdmin } = useAuth()
 
   useEffect(() => {
     document.title = adminTitle('Dashboard')
@@ -43,13 +48,28 @@ export default function Dashboard() {
           <h1 className="font-heading text-3xl font-bold text-white">Dashboard</h1>
           <p className="text-muted text-sm mt-1">Welcome back to {tenant.name} admin.</p>
         </div>
-        {summary && (
-          <WhatsAppButton href={shareLink(dailySummaryMessage(summary))}>Share today's summary</WhatsAppButton>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {IN_STORE && (
+            <Link to="/admin/report" className="btn-outline h-11 px-5 inline-flex items-center text-xs uppercase tracking-widest">
+              Daily report
+            </Link>
+          )}
+          {summary && (
+            <WhatsAppButton href={shareLink(dailySummaryMessage(summary))}>Share today's summary</WhatsAppButton>
+          )}
+        </div>
       </div>
 
       {/* In-store stores: today's sales, refreshing every 30 seconds. */}
       {IN_STORE && <div className="mb-8"><TodayPanel compact /></div>}
+
+      {/* In-store stores: who worked and sold what today. */}
+      {IN_STORE && (
+        <section className="bg-surface border border-border rounded-xl p-4 sm:p-6 mb-8" aria-labelledby="dash-hours-sales">
+          <h2 id="dash-hours-sales" className="font-heading text-lg font-semibold text-white mb-4">Hours &amp; sales today</h2>
+          <StaffPerformance from={todaySast()} to={todaySast()} />
+        </section>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
@@ -92,12 +112,14 @@ export default function Dashboard() {
         <div className="bg-surface border border-border rounded-xl p-4 sm:p-6 mb-8">
           <div className="flex items-center justify-between gap-3 mb-4">
             <h2 className="font-heading text-lg font-semibold text-white">Low stock</h2>
-            <Link
-              to="/admin/reports"
-              className="focus-ring h-11 inline-flex items-center text-xs uppercase tracking-widest text-gold underline underline-offset-2 rounded-lg"
-            >
-              Sales reports
-            </Link>
+            {isAdmin && (
+              <Link
+                to="/admin/reports"
+                className="focus-ring h-11 inline-flex items-center text-xs uppercase tracking-widest text-gold underline underline-offset-2 rounded-lg"
+              >
+                Sales reports
+              </Link>
+            )}
           </div>
           <ul className="divide-y divide-border/50">
             {lowStock.slice(0, 8).map(i => (
@@ -114,7 +136,9 @@ export default function Dashboard() {
           {lowStock.length > 8 && (
             <p className="text-muted text-xs mt-3">
               +{lowStock.length - 8} more on the{' '}
-              <Link to="/admin/reports" className="text-gold underline underline-offset-2">reports page</Link>.
+              <Link to={isAdmin ? '/admin/reports' : '/admin/products'} className="text-gold underline underline-offset-2">
+                {isAdmin ? 'reports page' : 'products page'}
+              </Link>.
             </p>
           )}
         </div>
