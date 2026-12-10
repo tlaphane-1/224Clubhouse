@@ -35,15 +35,19 @@ begin
 
   return query
   with sh as (
-    -- Each shift clipped to the range. A shift nobody clocked out of runs to
-    -- now on a range that is still going, and to the end of a past range,
-    -- where it is flagged (open_since) instead of silently adding 24h a day.
+    -- Each shift clipped to the range. A shift still open counts up to now,
+    -- but never more than 16 hours from clock-in (a late shift past midnight
+    -- still counts in full). Past 16 hours it is a forgotten clock-out: it is
+    -- flagged (open_since) on every range it touches, including today, instead
+    -- of silently adding hours every day.
     select s.user_id as uid,
            count(*)::int as n,
            sum(greatest(0, extract(epoch from (
-             least(coalesce(s.ended_at, least(now(), v_to)), v_to) - greatest(s.started_at, v_from)
+             least(coalesce(s.ended_at, least(now(), s.started_at + interval '16 hours')), v_to)
+               - greatest(s.started_at, v_from)
            )))) / 60 as mins,
-           min(case when s.ended_at is null and v_to <= now() then s.started_at end) as open_from
+           min(case when s.ended_at is null and now() > s.started_at + interval '16 hours'
+                    then s.started_at end) as open_from
       from public.shifts s
      where s.tenant = v_tenant
        and s.started_at < v_to

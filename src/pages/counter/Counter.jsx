@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LogOut, LayoutGrid, LayoutDashboard } from 'lucide-react'
+import { LogOut, LayoutGrid, LayoutDashboard, ArrowRight } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
 import { useMyOpenShift } from '../../hooks/useShifts'
 import BrandLogo from '../../components/ui/BrandLogo'
@@ -81,12 +81,15 @@ export default function Counter() {
           ))}
         </div>
 
-        {canRunShop && (
-          <nav aria-label="Shop" className="flex flex-wrap gap-2">
+        {/* Cashiers only: admins already have the Admin button above. These
+            leave the counter, so they are labelled and styled as links, not tabs. */}
+        {canRunShop && !isAdmin && (
+          <nav aria-labelledby="shop-pages" className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span id="shop-pages" className="text-muted text-xs uppercase tracking-widest">Shop pages</span>
             {SHOP_LINKS.map(l => (
               <Link key={l.to} to={l.to}
-                className="focus-ring min-h-11 px-5 inline-flex items-center rounded-xl text-xs uppercase tracking-widest border border-border text-muted hover:text-white">
-                {l.label}
+                className="focus-ring rounded-lg min-h-11 inline-flex items-center gap-1 text-gold hover:text-gold-light text-xs uppercase tracking-widest">
+                {l.label} <ArrowRight size={14} aria-hidden="true" />
               </Link>
             ))}
           </nav>

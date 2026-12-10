@@ -5,8 +5,8 @@ import { formatSastTime, todaySast } from '../../utils/shifts'
 import { formatZAR } from '../../utils/formatCurrency'
 
 // Who worked how long and how much they sold (staff_performance RPC).
-// "Owner" rows are the owner's own counter sales. A shift nobody clocked
-// out of is flagged instead of being counted as a full day.
+// "Owner" rows are the owner's own counter sales. A shift still open after
+// 16 hours is a forgotten clock-out: capped at 16 hours and flagged.
 export default function StaffPerformance({ from, to }) {
   const { data: rows, isLoading, isError, refetch } = useStaffPerformance(from, to)
 

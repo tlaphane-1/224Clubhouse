@@ -7,7 +7,7 @@
  *   npx vitest run src/__tests__/adminAccess.unit.test.js
  */
 import { describe, it, expect } from 'vitest'
-import { adminNavFor, canOpenAdminRoute, SHOP_ROUTES } from '../utils/adminAccess'
+import { adminNavFor, canOpenAdminRoute, SHOP_ROUTES, seesAllOrders } from '../utils/adminAccess'
 
 const nav = [
   { to: '/admin/dashboard', label: 'Dashboard' },
@@ -59,5 +59,16 @@ describe('canOpenAdminRoute', () => {
 
   it('lists exactly the five shop routes', () => {
     expect(SHOP_ROUTES).toEqual(['/admin/dashboard', '/admin/products', '/admin/orders', '/admin/labels', '/admin/report'])
+  })
+})
+
+describe('seesAllOrders (invoice page query shape)', () => {
+  it("lets admins and E420 cashiers load any of the store's orders (RLS still decides)", () => {
+    expect(seesAllOrders({ isAdmin: true })).toBe(true)
+    expect(seesAllOrders({ canRunShop: true })).toBe(true)
+  })
+
+  it('limits everyone else to their own orders', () => {
+    expect(seesAllOrders({})).toBe(false)
   })
 })

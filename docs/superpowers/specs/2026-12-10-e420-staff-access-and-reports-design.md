@@ -92,9 +92,10 @@ Counter header sketch (phone, 390px):
   - **Builder's call (mine):** the owner (in `admin_users`, not `staff_members`) gets a row named **"Owner"**, the
     same labelling `recent_stock_movements` uses, so per-person sales always add up to the day's counter total.
     A `served_by` that matches neither shows as "Unknown".
-  - Minutes: each shift clipped to the range. **Builder's call (mine):** a shift with no clock-out counts up to now
-    only on today; on past days it counts to the end of that day **and** the row shows "not clocked out since
-    <time>" (`open_since`), so a forgotten clock-out is visible instead of silently adding 24h a day.
+  - Minutes: each shift clipped to the range. **Builder's call (mine, revised after review 2026-12-10):** a
+    shift still open counts up to now but never more than **16 hours from clock-in** (a late shift past midnight
+    still counts in full). Past 16 hours it is a forgotten clock-out: capped, and flagged "not clocked out since
+    <time>" (`open_since`) on every range it touches, including today.
   - Sales: `orders` with `channel = 'counter'`, `served_by = user`, not cancelled, created in the range.
     Totals in **cents** (`bigint`).
 - Shown in: **Admin → Shifts** (new "Hours & sales" section with a from/to date picker; default today) and on the

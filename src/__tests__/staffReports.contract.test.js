@@ -52,9 +52,9 @@ describe.skipIf(SKIP)('Staff reports contract', () => {
   beforeAll(async () => {
     await ensureTestTenant(admin)
     await ensureShopTenant(admin)
-    for (const label of ['cash', 'late', 'boss']) u[label] = await createTenantUser(admin, `sr-${label}`, SHOP_TENANT)
+    for (const label of ['cash', 'late', 'now', 'boss']) u[label] = await createTenantUser(admin, `sr-${label}`, SHOP_TENANT)
     u.b224 = await createTenantUser(admin, 'sr-b224', TEST_TENANT)
-    for (const label of ['cash', 'late']) {
+    for (const label of ['cash', 'late', 'now']) {
       mustSucceed(`staff ${label}`, await admin.from('staff_members').insert({ user_id: u[label].id, tenant: SHOP_TENANT, full_name: `Vitest Sr ${label}` }))
     }
     mustSucceed('owner', await admin.from('admin_users').insert({ id: u.boss.id, email: u.boss.email, tenant: SHOP_TENANT }))
@@ -66,7 +66,10 @@ describe.skipIf(SKIP)('Staff reports contract', () => {
       tenant: SHOP_TENANT, user_id: u.cash.id, started_at: at(TODAY, '09:00'), ended_at: at(TODAY, '17:00'), selfie_path: 'vitest/sr.jpg',
     }))
     mustSucceed('shift late (never clocked out)', await admin.from('shifts').insert({
-      tenant: SHOP_TENANT, user_id: u.late.id, started_at: at(YESTERDAY, '20:00'), ended_at: null, selfie_path: 'vitest/sr.jpg',
+      tenant: SHOP_TENANT, user_id: u.late.id, started_at: at(YESTERDAY, '08:00'), ended_at: null, selfie_path: 'vitest/sr.jpg',
+    }))
+    mustSucceed('shift now (on shift for 30 min)', await admin.from('shifts').insert({
+      tenant: SHOP_TENANT, user_id: u.now.id, started_at: new Date(Date.now() - 30 * 60000).toISOString(), ended_at: null, selfie_path: 'vitest/sr.jpg',
     }))
 
     // Stock 8 now: received 10 and sold 2 today, so it opened the day at 0.
@@ -121,16 +124,27 @@ describe.skipIf(SKIP)('Staff reports contract', () => {
     expect(sum).toBe(18000)
   })
 
-  it('a forgotten clock-out stops at the end of a past day and is flagged', async () => {
+  it('a forgotten clock-out counts at most 16 hours from clock-in and is flagged', async () => {
     const row = (await perf(YESTERDAY, YESTERDAY)).find(r => r.user_id === u.late.id)
-    expect(row.minutes_worked).toBe(240)
+    expect(row.minutes_worked).toBe(960)
     expect(row.open_since).not.toBeNull()
   })
 
-  it('an open shift counts up to now on today', async () => {
+  it('a forgotten clock-out from yesterday adds nothing today and is still flagged', async () => {
     const row = (await perf(TODAY, TODAY)).find(r => r.user_id === u.late.id)
-    const sinceMidnight = Math.floor((Date.now() - Date.parse(at(TODAY, '00:00'))) / 60000)
-    expect(Math.abs(row.minutes_worked - sinceMidnight)).toBeLessThanOrEqual(1)
+    expect(row.minutes_worked).toBe(0)
+    expect(row.open_since).not.toBeNull()
+  })
+
+  it('a forgotten clock-out does not grow over a multi-day range', async () => {
+    const row = (await perf(YESTERDAY, TODAY)).find(r => r.user_id === u.late.id)
+    expect(row.minutes_worked).toBe(960)
+    expect(row.open_since).not.toBeNull()
+  })
+
+  it('someone on shift now counts up to now, unflagged', async () => {
+    const row = (await perf(TODAY, TODAY)).find(r => r.user_id === u.now.id)
+    expect(Math.abs(row.minutes_worked - 30)).toBeLessThanOrEqual(1)
     expect(row.open_since).toBeNull()
   })
 

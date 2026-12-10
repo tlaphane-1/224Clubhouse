@@ -38,7 +38,7 @@ export default function DailyReport() {
           <div>
             <label htmlFor="report-day" className="block text-muted text-xs uppercase tracking-widest mb-1.5">Day</label>
             <input id="report-day" type="date" className="input-base text-sm min-h-11" value={day} max={today}
-              onChange={(e) => isDay(e.target.value) && navigate(`/admin/report/${e.target.value}`)} />
+              onChange={(e) => isDay(e.target.value) && navigate(`/admin/report/${e.target.value}`, { replace: true })} />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -78,8 +78,8 @@ function ReportSheet({ report }) {
   return (
     <article className="max-w-[210mm] mx-auto bg-white text-black rounded-xl print:rounded-none p-6 sm:p-10 print:p-0 text-sm">
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-neutral-300 pb-4 mb-6">
-        <h1 className="font-heading text-2xl font-bold">{tenant.name}</h1>
-        <p className="text-neutral-600">Daily report · {report.day}</p>
+        <h1 className="font-heading text-2xl font-bold">Daily report · {report.day}</h1>
+        <p className="text-neutral-600">{tenant.name}</p>
       </header>
 
       <Section title="Sales">

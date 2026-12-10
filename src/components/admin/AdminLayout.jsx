@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { LayoutDashboard, ChartColumn, Activity, Truck, Bell, Package, ShoppingCart, Calendar, Crown, Ticket, Star, Mail, Newspaper, LogOut, Menu, X, UserCheck, Clock, ClipboardList, Printer, ArrowLeft, FileText } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
 import BrandLogo from '../ui/BrandLogo'
@@ -55,11 +55,11 @@ export default function AdminLayout({ children }) {
 
       <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
         {cashier && (
-          <NavLink to="/counter" onClick={onNavigate}
-            className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gold hover:text-gold-light hover:bg-border transition-all duration-200">
+          <Link to="/counter" onClick={onNavigate}
+            className="focus-ring flex items-center gap-3 px-4 py-3 mb-2 rounded-lg text-sm font-medium text-muted hover:text-white hover:bg-border border-b border-border transition-all duration-200">
             <ArrowLeft size={18} aria-hidden="true" />
             Back to counter
-          </NavLink>
+          </Link>
         )}
         {items.map(({ to, icon: Icon, label }) => (
           <NavLink

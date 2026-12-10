@@ -19,3 +19,12 @@ export function adminNavFor({ isAdmin = false, canRunShop = false } = {}, items)
   if (!canRunShop) return []
   return items.filter(i => isShopPath(i.to))
 }
+
+/**
+ * Does this person load any of the store's orders (invoice page), or only
+ * their own? Admins and E420 cashiers see all; orders_admin_select
+ * (can_run_shop()) is still the real boundary.
+ */
+export function seesAllOrders({ isAdmin = false, canRunShop = false } = {}) {
+  return isAdmin || canRunShop
+}
