@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, ChartColumn, Activity, Truck, Bell, Package, ShoppingCart, Calendar, Crown, Ticket, Star, Mail, Newspaper, LogOut, Menu, X, UserCheck, Clock, ClipboardList, Printer, ArrowLeft } from 'lucide-react'
+import { LayoutDashboard, ChartColumn, Activity, Truck, Bell, Package, ShoppingCart, Calendar, Crown, Ticket, Star, Mail, Newspaper, LogOut, Menu, X, UserCheck, Clock, ClipboardList, Printer, ArrowLeft, FileText } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
 import BrandLogo from '../ui/BrandLogo'
 import { tenant, IS_COLLECT, IN_STORE } from '../../tenant'
@@ -20,6 +20,7 @@ const navItems = [
     { to: '/admin/shifts', icon: Clock, label: 'Shifts' },
     { to: '/admin/stock', icon: ClipboardList, label: 'Stock' },
     { to: '/admin/labels', icon: Printer, label: 'Labels' },
+    { to: '/admin/report', icon: FileText, label: 'Daily report' },
   ] : []),
   { to: '/admin/events', icon: Calendar, label: 'Events' },
   { to: '/admin/memberships', icon: Crown, label: 'Memberships' },

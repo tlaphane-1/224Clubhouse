@@ -16,6 +16,7 @@ const SHOP_LINKS = [
   { to: '/admin/orders', label: 'Orders' },
   { to: '/admin/dashboard', label: 'Dashboard' },
   { to: '/admin/labels', label: 'Labels' },
+  { to: '/admin/report', label: 'Daily report' },
 ]
 
 const TABS = [

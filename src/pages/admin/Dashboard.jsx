@@ -48,9 +48,16 @@ export default function Dashboard() {
           <h1 className="font-heading text-3xl font-bold text-white">Dashboard</h1>
           <p className="text-muted text-sm mt-1">Welcome back to {tenant.name} admin.</p>
         </div>
-        {summary && (
-          <WhatsAppButton href={shareLink(dailySummaryMessage(summary))}>Share today's summary</WhatsAppButton>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {IN_STORE && (
+            <Link to="/admin/report" className="btn-outline h-11 px-5 inline-flex items-center text-xs uppercase tracking-widest">
+              Daily report
+            </Link>
+          )}
+          {summary && (
+            <WhatsAppButton href={shareLink(dailySummaryMessage(summary))}>Share today's summary</WhatsAppButton>
+          )}
+        </div>
       </div>
 
       {/* In-store stores: today's sales, refreshing every 30 seconds. */}
