@@ -346,6 +346,15 @@ paid; stock drops. Admin → Orders marks them "In store"; Reports shows online 
 - `npm audit` lists 8 older vulnerabilities in Firebase / React Router dependencies (not from the
   new QR libraries) — worth a separate update pass.
 
+## 7g. E420 cashiers run the shop, hours & sales, daily report (branch `feat/e420-staff-access-reports`, 2026-12-10, NOT live)
+
+Owner asked 2026-12-10. Spec `docs/superpowers/specs/2026-12-10-e420-staff-access-and-reports-design.md`, plan `docs/superpowers/plans/2026-12-10-e420-staff-access-and-reports.md`.
+- Active E420 cashiers (on shift or not) get Products, Orders, Dashboard, Labels and the Daily report with full rights (`tenants.staff_run_shop`, `can_run_shop()`). 224 unchanged (flag false).
+- Hours & sales per person (Admin → Shifts, Dashboard, report). Daily report `/admin/report/:day`: Save PDF + Send on WhatsApp (text).
+- Go-live needs: owner OK, account checks, `supabase db push` (2 migrations), deploy `send-status-email` + `send-payment-email`, E420 hosting deploy. Push DB before the frontend.
+- Camera fix (separate branch `fix/e420-camera-permission`): live E420 sent `Permissions-Policy: camera=()`, blocking scanning and selfies; now `camera=(self)` for E420 only. Needs an E420 hosting deploy.
+- Not done: browser walkthrough (Chrome extension blocked localhost on 2026-12-10).
+
 ## 8. Resolved
 
 - **2026-11-23 — `.claude/settings.local.json` tracked by git** (was §3.3): untracked and added to

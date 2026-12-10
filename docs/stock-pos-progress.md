@@ -70,3 +70,9 @@ Status: **Phase 1 in progress** — owner approved the fit on 2026-12-09.
 - Staff cannot replace a barcode an item already has (managers can); `find_barcode_item` not client-callable; values in cents are `bigint`.
 
 Deferred (minor): shift check on stock-take RPCs is client-side only; staff can see a finalised take's summary value; duplicate "Opening stock" rows when a product is created with options; ledger rows deleted with the product; old `stock_adjustments` history not shown on Admin → Stock; managers briefly see the staff view while their role loads; barcode length not checked before save.
+
+## 2026-12-10 — cashiers run the shop, hours & sales, daily report (E420)
+
+Owner changed priorities: POS phase 2 (discounts/void/receipts) parked. Built instead: cashiers get Products, Orders,
+Dashboard, Labels with full rights; per-person hours & sales; a daily stock & sales report (PDF + WhatsApp).
+See OPEN_ITEMS §7g and the spec/plan dated 2026-12-10.
