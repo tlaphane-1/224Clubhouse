@@ -346,7 +346,7 @@ paid; stock drops. Admin → Orders marks them "In store"; Reports shows online 
 - `npm audit` lists 8 older vulnerabilities in Firebase / React Router dependencies (not from the
   new QR libraries) — worth a separate update pass.
 
-## 7g. E420 cashiers run the shop, hours & sales, daily report (branch `feat/e420-staff-access-reports`, 2026-12-10, NOT live)
+## 7g. E420 cashiers run the shop, hours & sales, daily report (LIVE 2026-12-10, PRs #56 + #57)
 
 Owner asked 2026-12-10. Spec `docs/superpowers/specs/2026-12-10-e420-staff-access-and-reports-design.md`, plan `docs/superpowers/plans/2026-12-10-e420-staff-access-and-reports.md`.
 - Active E420 cashiers (on shift or not) get Products, Orders, Dashboard, Labels and the Daily report with full rights (`tenants.staff_run_shop`, `can_run_shop()`). 224 unchanged (flag false).
