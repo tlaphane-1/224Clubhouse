@@ -28,7 +28,10 @@ export default function Products() {
 
   const handleToggleAvailable = async (product) => {
     try {
-      await supabase.from('products').update({ is_available: !product.is_available }).eq('id', product.id)
+      // RLS refuses by matching no rows (no error), so check a row came back.
+      const { data, error } = await supabase.from('products')
+        .update({ is_available: !product.is_available }).eq('id', product.id).select('id')
+      if (error || !data?.length) throw error ?? new Error('Not allowed')
       queryClient.invalidateQueries({ queryKey: ['products'] })
     } catch {
       toast.error('Failed to update product')
@@ -39,8 +42,8 @@ export default function Products() {
     if (!window.confirm('Delete this product? This cannot be undone.')) return
     setDeletingId(id)
     try {
-      const { error } = await supabase.from('products').delete().eq('id', id)
-      if (error) throw error
+      const { data, error } = await supabase.from('products').delete().eq('id', id).select('id')
+      if (error || !data?.length) throw error ?? new Error('Not allowed')
       queryClient.invalidateQueries({ queryKey: ['products'] })
       toast.success('Product deleted')
     } catch {

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Toaster } from 'react-hot-toast'
 import { TOAST_OPTIONS } from './utils/toastTheme'
@@ -13,6 +13,7 @@ import Footer from './components/layout/Footer'
 import ErrorBoundary from './components/ErrorBoundary'
 import NotFound from './pages/NotFound'
 import { IS_COLLECT, IN_STORE } from './tenant'
+import { canOpenAdminRoute } from './utils/adminAccess'
 import StaffRoute from './components/counter/StaffRoute'
 import StaffUnlock from './components/counter/StaffUnlock'
 import { isTableLocked } from './utils/tableLock'
@@ -82,7 +83,8 @@ function PageFallback() {
 }
 
 function ProtectedRoute({ children }) {
-  const { user, loading, isAdmin } = useAuth()
+  const { user, loading, isAdmin, canRunShop } = useAuth()
+  const { pathname } = useLocation()
 
   if (loading) {
     return (
@@ -92,8 +94,10 @@ function ProtectedRoute({ children }) {
     )
   }
 
-  if (!user || !isAdmin) {
-    return <Navigate to="/admin/login" replace />
+  // Admins open every admin page; E420 cashiers (canRunShop) only the shop
+  // pages (adminAccess.js). Signed-in cashiers elsewhere go back to the counter.
+  if (!user || !canOpenAdminRoute(pathname, { isAdmin, canRunShop })) {
+    return <Navigate to={user && canRunShop ? '/counter' : '/admin/login'} replace />
   }
 
   // The tablet is in table mode (customers use it): admin pages need the password.

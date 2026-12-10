@@ -10,6 +10,14 @@ import StockTakesPanel from '../../components/counter/StockTakesPanel'
 import TodayPanel from '../../components/counter/TodayPanel'
 import { pageTitle } from '../../tenant'
 
+// Cashiers of a run-the-shop store (E420) open these admin pages from here.
+const SHOP_LINKS = [
+  { to: '/admin/products', label: 'Products' },
+  { to: '/admin/orders', label: 'Orders' },
+  { to: '/admin/dashboard', label: 'Dashboard' },
+  { to: '/admin/labels', label: 'Labels' },
+]
+
 const TABS = [
   { id: 'sale', label: 'Sale' },
   { id: 'stock', label: 'Stock' },
@@ -21,7 +29,7 @@ const TABS = [
 // Sale: ring up in-store sales. Stock: stock-take. Today: live sales.
 // Shift: selfie clock-in/out.
 export default function Counter() {
-  const { user, signOut, isAdmin } = useAuth()
+  const { user, signOut, isAdmin, canRunShop } = useAuth()
   const shift = useMyOpenShift()
   const [tab, setTab] = useState(null)
   // Default: Sale when on shift, otherwise Shift (until the cashier picks a tab).
@@ -71,6 +79,17 @@ export default function Counter() {
             </button>
           ))}
         </div>
+
+        {canRunShop && (
+          <nav aria-label="Shop" className="flex flex-wrap gap-2">
+            {SHOP_LINKS.map(l => (
+              <Link key={l.to} to={l.to}
+                className="focus-ring min-h-11 px-5 inline-flex items-center rounded-xl text-xs uppercase tracking-widest border border-border text-muted hover:text-white">
+                {l.label}
+              </Link>
+            ))}
+          </nav>
+        )}
 
         {active === 'sale' && <SalePanel onShift={!!shift.data} onGoToShift={() => setTab('shift')} />}
         {active === 'stock' && <StockTakesPanel onShift={!!shift.data} onGoToShift={() => setTab('shift')} />}
