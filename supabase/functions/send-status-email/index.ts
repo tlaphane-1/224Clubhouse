@@ -1,7 +1,7 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts'
 import { escapeHtml } from '../_shared/escapeHtml.ts'
-import { callerClient, callerIsAdmin, callerTenant, serviceClient } from '../_shared/supabaseClients.ts'
+import { callerClient, callerCanRunShop, callerTenant, serviceClient } from '../_shared/supabaseClients.ts'
 import { DEFAULT_STORE } from '../_shared/stores.ts'
 import { darkFooter, emailLogo } from '../_shared/brand.ts'
 import { notifyTelegram, tg } from '../_shared/telegram.ts'
@@ -57,11 +57,12 @@ serve(async (req) => {
 
     if (orderError || !order) return jsonResponse({ error: 'Order not found' }, 404)
 
-    // --- Authorization: an admin, or the driver assigned to this order ----
+    // --- Authorization: an admin (or E420 cashier), or the assigned driver --
     // (drivers move their orders to out_for_delivery / delivered from the
     // driver portal). Both checks run under the caller's own JWT.
-    // is_admin() only proves the caller administers THEIR store.
-    let allowed = (await callerIsAdmin(authHeader))
+    // can_run_shop() (admin, or a cashier of a run-the-shop store) only proves
+    // the caller works for THEIR store.
+    let allowed = (await callerCanRunShop(authHeader))
       && (await callerTenant(authHeader)) === (order.tenant || DEFAULT_STORE)
     if (!allowed && order.driver_id) {
       const caller = callerClient(authHeader)
