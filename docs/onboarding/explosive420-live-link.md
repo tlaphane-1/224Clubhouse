@@ -159,7 +159,7 @@ It blanks four of 224's own `.env.local` values so they cannot reach this store:
 firebase deploy --config firebase.explosive420.json --only hosting
 ```
 
-`firebase.explosive420.json` is a copy of `firebase.json` with the same headers and rewrites.
+`firebase.explosive420.json` is a copy of `firebase.json` with the same headers and rewrites. Exception: E420 allows `camera=(self)` (counter scanning and selfie clock-in; `hostingCamera.unit.test.js`).
 It has `"site": "explosive420"` and `"public": "dist-explosive420"`. 224's `firebase.json` and
 `.firebaserc` are unchanged, and a plain `firebase deploy` still deploys only 224.
 
