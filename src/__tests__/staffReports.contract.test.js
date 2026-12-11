@@ -38,6 +38,7 @@ describe.skipIf(SKIP)('Staff reports contract', () => {
   const c = {}
   const orderIds = []
   let productId
+  const extraProductIds = []
 
   const counterSale = async (servedBy, total, status = 'delivered') => {
     const row = mustSucceed('counter order', await admin.from('orders').insert({
@@ -93,9 +94,9 @@ describe.skipIf(SKIP)('Staff reports contract', () => {
     if (!admin) return
     const ids = Object.values(u).map(x => x.id)
     await admin.from('orders').delete().in('id', orderIds)
-    if (productId) {
-      await admin.from('stock_movements').delete().eq('product_id', productId)
-      await admin.from('products').delete().eq('id', productId)
+    for (const id of [productId, ...extraProductIds].filter(Boolean)) {
+      await admin.from('stock_movements').delete().eq('product_id', id)
+      await admin.from('products').delete().eq('id', id)
     }
     await admin.from('shifts').delete().in('user_id', ids)
     await admin.from('staff_members').delete().in('user_id', ids)
@@ -166,6 +167,54 @@ describe.skipIf(SKIP)('Staff reports contract', () => {
     const { data } = await c.cash.rpc('daily_report', { p_day: TODAY })
     const row = data.stock.find(s => s.product_id === productId)
     expect(row).toMatchObject({ opening: 0, received: 10, sold: 2, adjusted: 0, closing: 8, low: false })
+  })
+
+  const newProduct = async (tag, fields) => {
+    const id = mustSucceed(`product ${tag}`, await admin.from('products').insert({
+      name: `Vitest Sr ${tag}`, slug: testSlug(`sr-${tag}`), price: 10000, category: 'merchandise',
+      tenant: SHOP_TENANT, ...fields,
+    }).select('id').single()).id
+    extraProductIds.push(id)
+    return id
+  }
+
+  it('daily_report: an item not on sale is never marked low', async () => {
+    const id = await newProduct('off', { stock_quantity: 2, is_available: false })
+    await admin.from('stock_movements').delete().eq('product_id', id)
+    mustSucceed('movement', await admin.from('stock_movements').insert(
+      { tenant: SHOP_TENANT, product_id: id, qty_delta: -1, qty_after: 2, type: 'adjustment', created_at: at(TODAY, '09:30') },
+    ))
+    const { data, error } = await c.cash.rpc('daily_report', { p_day: TODAY })
+    expect(error).toBeNull()
+    expect(data.stock.find(s => s.product_id === id)).toMatchObject({ closing: 2, low: false })
+  })
+
+  it("daily_report: a deleted option's movements do not land on its product's row", async () => {
+    const id = await newProduct('opt', { stock_quantity: 0, is_available: true })
+    const vid = mustSucceed('option', await admin.from('product_variants').insert({
+      product_id: id, label: 'Vitest 1g', price: 10000, stock_quantity: 4, is_available: true, tenant: SHOP_TENANT,
+    }).select('id').single()).id
+    await admin.from('stock_movements').delete().eq('product_id', id)
+    mustSucceed('movement', await admin.from('stock_movements').insert(
+      { tenant: SHOP_TENANT, product_id: id, variant_id: vid, qty_delta: -1, qty_after: 3, type: 'sale', created_at: at(TODAY, '10:00') },
+    ))
+    mustSucceed('delete option', await admin.from('product_variants').delete().eq('id', vid))
+    const { data } = await c.cash.rpc('daily_report', { p_day: TODAY })
+    expect(data.stock.find(s => s.product_id === id)).toMatchObject({ opening: 4, sold: 0, closing: 4 })
+  })
+
+  it('daily_report: an old order line with an odd quantity does not break the report', async () => {
+    const row = mustSucceed('odd order', await admin.from('orders').insert({
+      customer_name: 'Vitest Sr legacy', customer_email: '', customer_phone: '1',
+      items: [{ id: productId, name: 'Vitest Sr legacy', price: 1000, quantity: '1.5' },
+              { id: productId, name: 'Vitest Sr legacy', price: 1000, quantity: 'two' }],
+      subtotal: 1500, shipping_fee: 0, total: 1500, status: 'delivered', payment_method: 'cash_on_delivery',
+      shipping_address: {}, tenant: SHOP_TENANT, channel: 'counter', served_by: u.cash.id,
+    }).select('id').single())
+    orderIds.push(row.id)
+    const { data, error } = await c.cash.rpc('daily_report', { p_day: TODAY })
+    expect(error).toBeNull()
+    expect(data.sales.items.find(i => i.name === 'Vitest Sr legacy')).toMatchObject({ qty: 1.5, cents: 1500 })
   })
 
   it('daily_report has no stock section before the ledger started (9 Dec 2026)', async () => {
