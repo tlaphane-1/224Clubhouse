@@ -354,6 +354,12 @@ Owner asked 2026-12-10. Spec `docs/superpowers/specs/2026-12-10-e420-staff-acces
 - Go-live needs: owner OK, account checks, `supabase db push` (2 migrations), deploy `send-status-email` + `send-payment-email`, E420 hosting deploy. Push DB before the frontend.
 - Camera fix (separate branch `fix/e420-camera-permission`): live E420 sent `Permissions-Policy: camera=()`, blocking scanning and selfies; now `camera=(self)` for E420 only. Needs an E420 hosting deploy.
 - Not done: browser walkthrough (Chrome extension blocked localhost on 2026-12-10).
+- Follow-ups LIVE 2026-12-11: Daily report fixes (PR #58) and automatic clock-out at 04:00 (PR #59).
+- Full write-up of the session: `docs/e420-session-2026-12-10-to-23.md`.
+
+## 7h. Invite staff and managers by email (PR #60, built 2026-12-23, NOT deployed)
+
+Admin → Staff → "Invite by email" (edge function `admin-invite-staff`). To go live: merge #60, `supabase functions deploy admin-invite-staff --use-api`, E420 hosting deploy, then test with a real address. No DB change. Details: `docs/e420-session-2026-12-10-to-23.md` §5.
 
 ## 8. Resolved
 
