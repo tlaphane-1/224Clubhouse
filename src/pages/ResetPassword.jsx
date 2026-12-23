@@ -4,7 +4,8 @@ import { KeyRound, AlertTriangle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '../context/useAuth'
 import { validateNewPassword, MIN_PASSWORD_LENGTH } from '../utils/passwordValidation'
-import { pageTitle } from '../tenant'
+import { pageTitle, IN_STORE } from '../tenant'
+import { afterPasswordResetPath } from '../utils/afterPasswordReset'
 
 /**
  * Landing page for the password-recovery email (customers and admins).
@@ -24,7 +25,7 @@ import { pageTitle } from '../tenant'
  * origin for the email link to land here (configured in the dashboard).
  */
 export default function ResetPassword() {
-  const { session, loading, updatePassword, isDriver } = useAuth()
+  const { session, loading, updatePassword, isDriver, isAdmin, isStaff } = useAuth()
   const navigate = useNavigate()
 
   const [password, setPassword] = useState('')
@@ -47,8 +48,8 @@ export default function ResetPassword() {
     try {
       await updatePassword(password)
       toast.success('Password updated — you are signed in')
-      // Drivers arrive here from their welcome email; send them to their portal.
-      navigate(isDriver ? '/driver' : '/orders')
+      // Drivers and invited staff arrive here from their welcome email.
+      navigate(afterPasswordResetPath({ isDriver, isAdmin, isStaff, inStore: IN_STORE }))
     } catch (err) {
       toast.error(err?.message || 'Could not update your password. Please try again.')
     } finally {

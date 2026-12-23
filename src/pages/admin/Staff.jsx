@@ -3,28 +3,36 @@ import { UserCheck, Plus, AlertTriangle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import AdminLayout from '../../components/admin/AdminLayout'
 import Modal from '../../components/ui/Modal'
-import { useStaffMembers, useAddStaff, useSetStaffActive, useSetStaffRole } from '../../hooks/useStaff'
+import { useStaffMembers, useInviteStaff, useSetStaffActive, useSetStaffRole } from '../../hooks/useStaff'
 import { tenant, adminTitle } from '../../tenant'
 
 // Admin → Staff: the accounts that can use the counter tablet and clock in.
-// A staff member is an existing account of this store (they sign up on the
-// site first); the counter never needs an admin login.
+// "Invite by email" creates the account in this store if needed, adds them as
+// staff or manager and emails them a link to choose a password
+// (edge function admin-invite-staff). The counter never needs an admin login.
 
-function AddStaffForm({ onDone }) {
-  const add = useAddStaff()
-  const [form, setForm] = useState({ email: '', fullName: '' })
+function InviteStaffForm({ onDone }) {
+  const invite = useInviteStaff()
+  const [form, setForm] = useState({ email: '', fullName: '', manager: false })
   const [error, setError] = useState('')
-  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }))
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
 
   const submit = async (e) => {
     e.preventDefault()
     setError('')
+    const name = form.fullName.trim()
     try {
-      await add.mutateAsync({ email: form.email.trim(), fullName: form.fullName.trim() })
-      toast.success(`${form.fullName.trim()} can now use the counter.`)
+      const res = await invite.mutateAsync({ email: form.email.trim(), fullName: name, role: form.manager ? 'manager' : 'staff' })
+      if (res?.inviteEmail?.sent === false) {
+        toast.error(`${name} is added, but the email did not send${res.inviteEmail.reason ? `: ${res.inviteEmail.reason}` : ''}. Invite them again to resend it.`)
+      } else {
+        toast.success(res?.linkedExisting
+          ? `${name} is added and has been emailed to sign in.`
+          : `Invite sent. ${name} will get an email to choose a password.`)
+      }
       onDone()
     } catch (err) {
-      setError(err.message || 'Could not add staff')
+      setError(err.message || 'Could not send the invite')
     }
   }
 
@@ -36,13 +44,20 @@ function AddStaffForm({ onDone }) {
         <input id="staff-name" className="input-base text-sm" value={form.fullName} onChange={set('fullName')} required maxLength={80} autoComplete="off" />
       </div>
       <div>
-        <label htmlFor="staff-email" className={label}>Account email *</label>
+        <label htmlFor="staff-email" className={label}>Email *</label>
         <input id="staff-email" type="email" className="input-base text-sm" value={form.email} onChange={set('email')} required autoComplete="off" />
-        <p className="text-muted text-xs mt-1">They must already have an account on {tenant.domain.apex}.</p>
+        <p className="text-muted text-xs mt-1">They get an email to choose a password. If they already have an account on {tenant.domain.apex}, they are added and told to sign in.</p>
       </div>
+      <label htmlFor="staff-manager" className="flex items-start gap-3 min-h-11 cursor-pointer">
+        <input id="staff-manager" type="checkbox" className="mt-1 h-5 w-5 accent-gold focus-ring" checked={form.manager} onChange={set('manager')} />
+        <span className="text-sm text-white">
+          Make them a manager
+          <span className="block text-muted text-xs">Managers get the admin pages, finalise stock takes and adjust stock.</span>
+        </span>
+      </label>
       {error && <p className="text-red-400 text-sm" role="alert">{error}</p>}
-      <button type="submit" disabled={add.isPending} className="btn-gold w-full min-h-11">
-        {add.isPending ? 'Adding…' : 'Add staff'}
+      <button type="submit" disabled={invite.isPending} className="btn-gold w-full min-h-11">
+        {invite.isPending ? 'Sending…' : 'Send invite'}
       </button>
     </form>
   )
@@ -85,7 +100,7 @@ export default function AdminStaff() {
           <p className="text-muted text-sm mt-1">Staff sign in on the counter tablet at <span className="text-white">{tenant.domain.apex}/counter</span>.</p>
         </div>
         <button type="button" onClick={() => setAdding(true)} className="btn-gold flex items-center gap-2 text-sm">
-          <Plus size={16} /> Add staff
+          <Plus size={16} /> Invite by email
         </button>
       </div>
 
@@ -126,8 +141,8 @@ export default function AdminStaff() {
         )}
       </div>
 
-      <Modal isOpen={adding} onClose={() => setAdding(false)} title="Add staff" size="sm" sheet>
-        <AddStaffForm onDone={() => setAdding(false)} />
+      <Modal isOpen={adding} onClose={() => setAdding(false)} title="Invite by email" size="sm" sheet>
+        <InviteStaffForm onDone={() => setAdding(false)} />
       </Modal>
     </AdminLayout>
   )

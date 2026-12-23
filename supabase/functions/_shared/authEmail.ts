@@ -144,6 +144,40 @@ export function renderDriverWelcome(store: Store, input: { link: string; fullNam
   }
 }
 
+/** Where staff sign in (the counter tablet) and where managers do (admin pages). */
+export function staffSignInPath(role: 'staff' | 'manager'): string {
+  return role === 'manager' ? '/admin/login' : '/counter'
+}
+
+/**
+ * Admin → Staff invite. A new account gets a link to choose a password; an
+ * existing account of the store is told to sign in with its usual password.
+ */
+export function renderStaffInvite(
+  store: Store,
+  input: { link: string; fullName: string; role: 'staff' | 'manager'; existing: boolean },
+  supabaseUrl: string,
+): AuthEmail {
+  const n = escapeHtml(store.name)
+  const signIn = escapeHtml(`${store.siteUrl.replace(/^https?:\/\//, '')}${staffSignInPath(input.role)}`)
+  const first = escapeHtml(input.fullName.trim().split(/\s+/)[0] ?? '')
+  const as = input.role === 'manager' ? 'as a manager' : 'as staff'
+  const where = `<strong style="color:#ffffff;">${signIn}</strong>`
+  return {
+    subject: `You've been added to the team at ${store.name}`,
+    html: page(store, supabaseUrl, {
+      heading: first ? `Welcome, ${first}` : 'Welcome to the team',
+      intro: input.existing
+        ? `You've been added ${as} at ${n}. Sign in at ${where} with your usual password.`
+        : `You've been added ${as} at ${n}. Choose your password, then sign in at ${where}.`,
+      action: button(store, input.link, input.existing ? 'Sign in' : 'Choose my password'),
+      note: input.existing
+        ? `Forgotten your password? Tap &ldquo;Forgot password?&rdquo; on the sign-in page.`
+        : `This link expires in 1 hour. If it has expired, tap &ldquo;Forgot password?&rdquo; on the sign-in page.`,
+    }),
+  }
+}
+
 /** GoTrue's verify link (Send Email Hook docs: token = token_hash). */
 export function verifyLink(supabaseUrl: string, tokenHash: string, type: string, redirectTo: string): string {
   const params = new URLSearchParams({ token: tokenHash, type, redirect_to: redirectTo })
