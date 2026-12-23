@@ -67,6 +67,38 @@ describe('admin-create-driver emails the new driver', () => {
   })
 })
 
+describe("admin-invite-staff stays in the caller's store", () => {
+  const src = source('admin-invite-staff')
+
+  it("resolves the caller's store from their JWT, admins only, and refuses when it cannot", () => {
+    expect(src).toMatch(/callerIsAdmin\(authHeader\)/)
+    expect(src).toMatch(/const tenant = await callerTenant\(authHeader\)/)
+    expect(src).toMatch(/if \(!tenant\) return jsonResponse\(/)
+  })
+
+  it('creates the login in that store (user_metadata.tenant feeds stamp_user_tenant)', () => {
+    expect(src).toMatch(/user_metadata: \{[^}]*\btenant\b[^}]*\}/)
+    expect(src).not.toMatch(/app_metadata:\s*\{/)
+  })
+
+  it('refuses an existing account that belongs to another store', () => {
+    expect(src).toMatch(/existing\.tenant !== tenant/)
+  })
+
+  it("adds the staff row and role through the CALLER's session, so the database's own admin + store checks apply", () => {
+    expect(src).toMatch(/caller\.rpc\('admin_add_staff'/)
+    expect(src).toMatch(/caller\.rpc\('admin_set_staff_role'/)
+    expect(src).toMatch(/const caller = callerClient\(authHeader\)/)
+    expect(src).not.toMatch(/\.from\('staff_members'\)/)
+  })
+
+  it('emails the invite in that store and reports, not hides, a failure', () => {
+    expect(src).toMatch(/storeFor\(tenant\)/)
+    expect(src).toMatch(/sendStaffInvite\(store, /)
+    expect(src).toMatch(/return jsonResponse\(\{ success: true, userId, linkedExisting, inviteEmail \}\)/)
+  })
+})
+
 describe('telegram-connect stays in the caller\'s store', () => {
   const src = source('telegram-connect')
 
@@ -85,7 +117,7 @@ describe('telegram-connect stays in the caller\'s store', () => {
 // is_admin() only proves the caller administers THEIR store, so every function
 // that lets an admin act on a record must also compare the caller's store.
 describe('every admin-gated function checks the caller\'s store', () => {
-  const fns = ['admin-create-driver', 'geocode-order', 'send-driver-welcome', 'send-membership-email', 'send-payment-email', 'send-status-email', 'telegram-connect']
+  const fns = ['admin-create-driver', 'admin-invite-staff', 'geocode-order', 'send-driver-welcome', 'send-membership-email', 'send-payment-email', 'send-status-email', 'telegram-connect']
 
   // The Orders page sends these when a cashier of a run-the-shop store (E420)
   // changes an order, so they accept can_run_shop(); the rest stay admin-only.

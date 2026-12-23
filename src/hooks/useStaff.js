@@ -29,6 +29,30 @@ export function useAddStaff() {
   })
 }
 
+/**
+ * Invite by email (edge function admin-invite-staff): creates the account in
+ * this store if needed, adds them as staff or manager, and emails them a link
+ * to choose a password. Resolves with { linkedExisting, inviteEmail }.
+ */
+export function useInviteStaff() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ email, fullName, role }) => {
+      const { data, error } = await supabase.functions.invoke('admin-invite-staff', {
+        body: { email, fullName, role },
+      })
+      if (error) {
+        // Surface the function's own message (e.g. "another store").
+        let message = error.message
+        try { message = (await error.context.json()).error ?? message } catch { /* keep generic */ }
+        throw new Error(message)
+      }
+      return data
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff'] }),
+  })
+}
+
 /** Owner: make someone a manager (finalise stock takes, adjust stock) or back to staff. */
 export function useSetStaffRole() {
   const queryClient = useQueryClient()

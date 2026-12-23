@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { renderAuthEmail, renderDriverWelcome, verifyLink } from '../../supabase/functions/_shared/authEmail.ts'
+import { renderAuthEmail, renderDriverWelcome, renderStaffInvite, verifyLink } from '../../supabase/functions/_shared/authEmail.ts'
 import { storeFor } from '../../supabase/functions/_shared/stores.ts'
 
 const SUPABASE = 'https://project.supabase.co'
@@ -82,6 +82,39 @@ describe('renderDriverWelcome', () => {
 
   it("escapes the driver's name", () => {
     const { html } = renderDriverWelcome(E420, { link, fullName: '<img src=x>' }, SUPABASE)
+    expect(html).not.toContain('<img src=x>')
+  })
+})
+
+describe('renderStaffInvite', () => {
+  const link = 'https://project.supabase.co/auth/v1/verify?token=abc&type=recovery'
+
+  it("a new account: welcomes them by first name, says the role and links to choose a password", () => {
+    const { subject, html } = renderStaffInvite(E420, { link, fullName: 'Thabo Nkosi', role: 'staff', existing: false }, SUPABASE)
+    expect(subject).toBe("You've been added to the team at Explosive 420 Cannabis Social Club")
+    expect(html).toContain('Welcome, Thabo')
+    expect(html).toContain('as staff')
+    expect(html).toContain('explosive420.co.za/counter')
+    expect(html).toContain('Choose my password')
+    expect(html).toContain(link.replace(/&/g, '&amp;'))
+    expect(html).not.toContain('224')
+  })
+
+  it('a manager is told they are a manager', () => {
+    const { html } = renderStaffInvite(E420, { link, fullName: 'Thabo', role: 'manager', existing: false }, SUPABASE)
+    expect(html).toContain('as a manager')
+    expect(html).toContain('explosive420.co.za/admin/login')
+  })
+
+  it('an existing account is told to sign in with their usual password, not to choose one', () => {
+    const { html } = renderStaffInvite(E420, { link: 'https://explosive420.co.za/admin/login', fullName: 'Thabo', role: 'staff', existing: true }, SUPABASE)
+    expect(html).toContain('usual password')
+    expect(html).not.toContain('Choose my password')
+    expect(html).toContain('Sign in')
+  })
+
+  it("escapes the person's name", () => {
+    const { html } = renderStaffInvite(E420, { link, fullName: '<img src=x>', role: 'staff', existing: false }, SUPABASE)
     expect(html).not.toContain('<img src=x>')
   })
 })
