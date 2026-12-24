@@ -87,6 +87,28 @@ export function useShiftsForDay(dateIso) {
   })
 }
 
+/** Admin: one person's shifts touching South African days from..to, newest first. */
+export function useStaffShifts(userId, fromDay, toDay) {
+  return useQuery({
+    queryKey: ['shifts', 'person', userId, fromDay, toDay],
+    queryFn: async () => {
+      const { from } = dayBoundsSast(fromDay)
+      const { to } = dayBoundsSast(toDay)
+      // The same shifts staff_performance counts: any that overlap the range.
+      const { data, error } = await supabase
+        .from('shifts')
+        .select('id, started_at, ended_at, auto_closed')
+        .eq('user_id', userId)
+        .lt('started_at', to)
+        .or(`ended_at.is.null,ended_at.gt.${from}`)
+        .order('started_at', { ascending: false })
+      if (error) throw error
+      return data
+    },
+    enabled: !!userId,
+  })
+}
+
 /** Admin: close someone's open shift (forgot to clock out, left early). */
 export function useAdminEndShift() {
   const queryClient = useQueryClient()

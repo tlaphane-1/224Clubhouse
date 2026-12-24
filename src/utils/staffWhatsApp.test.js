@@ -140,6 +140,12 @@ describe('daily report message', () => {
     ].join('\n'))
   })
 
+  it('counts a brand\'s sold-out flavours on one line', () => {
+    const flavour = (option, closing) => ({ name: 'Amaren Shisha', option, closing, low: true })
+    const m = dailyReportMessage({ ...report, stock: [...['a', 'b', 'c', 'd'].map(o => flavour(o, 0)), flavour('Mint', 2)] }, 'collect')
+    expect(m).toContain('• Amaren Shisha: 4 flavours SOLD OUT\n• Amaren Shisha — Mint: 2 left')
+  })
+
   it('leaves out empty sections and says when stock history has not started', () => {
     const m = dailyReportMessage({
       ...report, day: '2026-12-01', stock: null,

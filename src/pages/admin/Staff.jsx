@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { UserCheck, Plus, AlertTriangle } from 'lucide-react'
+import { UserCheck, Plus, AlertTriangle, ChevronRight } from 'lucide-react'
 import toast from 'react-hot-toast'
 import AdminLayout from '../../components/admin/AdminLayout'
 import Modal from '../../components/ui/Modal'
+import StaffDetail from '../../components/admin/StaffDetail'
 import { useStaffMembers, useInviteStaff, useSetStaffActive, useSetStaffRole } from '../../hooks/useStaff'
-import { tenant, adminTitle } from '../../tenant'
+import { tenant, adminTitle, IN_STORE } from '../../tenant'
 
 // Admin → Staff: the accounts that can use the counter tablet and clock in.
 // "Invite by email" creates the account in this store if needed, adds them as
@@ -63,11 +64,30 @@ function InviteStaffForm({ onDone }) {
   )
 }
 
+/** Name and role; in an in-store shop it opens the person's hours, shifts and sales. */
+function StaffName({ person, onOpen }) {
+  const text = (
+    <span className="min-w-0">
+      <span className={`block font-medium text-sm ${person.active ? 'text-white' : 'text-muted line-through'}`}>{person.full_name}</span>
+      <span className="block text-muted text-xs">{person.role === 'manager' ? 'Manager: finalises stock takes and adjusts stock' : 'Staff'}</span>
+      {onOpen && <span className="block text-gold text-xs mt-1">Hours, shifts and sales</span>}
+    </span>
+  )
+  if (!onOpen) return <div className="min-w-0">{text}</div>
+  return (
+    <button type="button" onClick={onOpen} className="focus-ring rounded-lg min-h-11 min-w-0 flex-1 flex items-center gap-2 text-left">
+      {text}
+      <ChevronRight size={16} className="text-gold shrink-0" aria-hidden="true" />
+    </button>
+  )
+}
+
 export default function AdminStaff() {
   const { data: staff = [], isLoading, isError, refetch } = useStaffMembers()
   const setActive = useSetStaffActive()
   const setRole = useSetStaffRole()
   const [adding, setAdding] = useState(false)
+  const [person, setPerson] = useState(null) // whose hours and sales are open
 
   useEffect(() => {
     document.title = adminTitle('Staff')
@@ -122,10 +142,7 @@ export default function AdminStaff() {
         ) : (
           staff.map(s => (
             <div key={s.user_id} className="border-b border-border/50 last:border-0 px-4 sm:px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className={`font-medium text-sm ${s.active ? 'text-white' : 'text-muted line-through'}`}>{s.full_name}</p>
-                <p className="text-muted text-xs">{s.role === 'manager' ? 'Manager: finalises stock takes and adjusts stock' : 'Staff'}</p>
-              </div>
+              <StaffName person={s} onOpen={IN_STORE ? () => setPerson(s) : null} />
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => toggleRole(s)} disabled={setRole.isPending || !s.active}
                   className="focus-ring h-11 px-4 rounded-lg text-sm border border-border text-muted hover:text-white disabled:opacity-50">
@@ -144,6 +161,7 @@ export default function AdminStaff() {
       <Modal isOpen={adding} onClose={() => setAdding(false)} title="Invite by email" size="sm" sheet>
         <InviteStaffForm onDone={() => setAdding(false)} />
       </Modal>
+      {person && <StaffDetail person={person} onClose={() => setPerson(null)} />}
     </AdminLayout>
   )
 }

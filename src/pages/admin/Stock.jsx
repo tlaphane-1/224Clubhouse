@@ -1,70 +1,92 @@
-import { useEffect } from 'react'
-import { ClipboardList, AlertTriangle } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { AlertTriangle } from 'lucide-react'
 import AdminLayout from '../../components/admin/AdminLayout'
+import NeedsAttention from '../../components/admin/stock/NeedsAttention'
+import StockItemSheet from '../../components/admin/stock/StockItemSheet'
+import StockList from '../../components/admin/stock/StockList'
+import StockLog from '../../components/admin/stock/StockLog'
+import { useAllProducts } from '../../hooks/useProducts'
+import { useSalesOrders } from '../../hooks/useSalesReport'
 import { useStockLog } from '../../hooks/useStock'
-import { stockDelta } from '../../utils/stocktake'
-
-const TYPES = { sale: 'Sale', refund: 'Refund', receive: 'Received', adjustment: 'Adjustment', stock_take: 'Stock take', void: 'Cancelled order' }
+import { stockLines, unitsSold } from '../../utils/stockOverview'
 import { adminTitle } from '../../tenant'
 
-// Admin → Stock: every stock change from the ledger (sales, cancels, stock
-// takes, deliveries, adjustments), newest first, so missing stock can be traced.
-const when = (iso) => new Date(iso).toLocaleString('en-ZA', {
-  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-})
+// Admin → Stock: what needs doing, what's in stock now, and (History) every
+// change from the ledger, so missing stock can be traced.
+const TABS = [{ key: 'now', label: 'In stock now' }, { key: 'history', label: 'History' }]
+const LOG_SIZE = 500 // the most recent_stock_movements returns
+
+function LoadError({ what, onRetry }) {
+  return (
+    <div className="bg-surface border border-red-500/20 rounded-2xl p-8 text-center max-w-md mx-auto">
+      <AlertTriangle size={28} className="text-red-400 mx-auto mb-3" aria-hidden="true" />
+      <p className="text-white text-sm mb-5">Couldn&apos;t load {what}.</p>
+      <button type="button" onClick={() => onRetry()} className="btn-gold text-sm">Retry</button>
+    </div>
+  )
+}
+
+const Loading = () => (
+  <div className="space-y-3" aria-busy="true" aria-label="Loading stock">
+    {[0, 1, 2, 3].map(i => <div key={i} className="h-16 rounded-xl skeleton" />)}
+  </div>
+)
 
 export default function AdminStock() {
-  const { data: rows = [], isLoading, isError, refetch } = useStockLog(100)
+  const products = useAllProducts()
+  const orders = useSalesOrders('30d')
+  const log = useStockLog(LOG_SIZE)
+  const [tab, setTab] = useState('now')
+  const [openBrand, setOpenBrand] = useState(null)
+  const [picked, setPicked] = useState(null) // { lineId, optionId }
 
   useEffect(() => {
     document.title = adminTitle('Stock')
   }, [])
 
+  const lines = useMemo(() => stockLines(products.data ?? []), [products.data])
+  const sold = useMemo(() => (orders.data ? unitsSold(orders.data) : null), [orders.data])
+  // Looked up by id so the open sheet follows the refreshed stock.
+  const line = picked && lines.find(l => l.id === picked.lineId)
+  const option = line && line.options.find(o => o.id === picked.optionId)
+
+  const open = (l, o) => {
+    if (l.hasOptions && !o) {
+      setOpenBrand(l.id)
+      document.getElementById('stock-list')?.scrollIntoView({ block: 'start' })
+    } else setPicked({ lineId: l.id, optionId: o?.id })
+  }
+
   return (
     <AdminLayout>
-      <div className="mb-8">
-        <h1 className="font-heading text-3xl font-bold text-white">Stock</h1>
-        <p className="text-muted text-sm mt-1">Every stock change: sales, cancelled orders, stock takes, deliveries and adjustments. Latest 100.</p>
+      <h1 className="font-heading text-3xl font-bold text-white">Stock</h1>
+      <div className="flex gap-2 mt-4 mb-6" role="group" aria-label="Stock views">
+        {TABS.map(t => (
+          <button key={t.key} type="button" onClick={() => setTab(t.key)} aria-pressed={tab === t.key}
+            className={`chip ${tab === t.key ? 'chip-active' : 'chip-idle'}`}>{t.label}</button>
+        ))}
       </div>
 
-      <div className="bg-surface border border-border rounded-xl overflow-hidden">
-        {isLoading ? (
-          <div className="flex justify-center py-12"><div className="w-8 h-8 border-2 border-gold border-t-transparent rounded-full animate-spin" /></div>
-        ) : isError ? (
-          <div className="p-10 text-center">
-            <AlertTriangle size={28} className="text-red-400 mx-auto mb-3" aria-hidden="true" />
-            <p className="text-white text-sm mb-5">Couldn&apos;t load stock changes.</p>
-            <button type="button" onClick={() => refetch()} className="btn-gold text-sm">Retry</button>
+      {tab === 'history' ? (
+        log.isLoading ? <Loading /> : log.isError ? <LoadError what="stock changes" onRetry={log.refetch} /> : <StockLog moves={log.data} />
+      ) : products.isLoading ? <Loading /> : products.isError ? <LoadError what="stock" onRetry={products.refetch} /> : (
+        <>
+          {(orders.isError || log.isError) && (
+            <div className="bg-red-500/10 border border-red-500/20 rounded-2xl p-4 mb-6 flex items-center justify-between gap-3">
+              <p className="text-white text-sm">Sales or stock changes couldn&apos;t be loaded, so this list may be missing something.</p>
+              <button type="button" onClick={() => { orders.refetch(); log.refetch() }} className="btn-outline text-sm px-4 h-11 shrink-0">Retry</button>
+            </div>
+          )}
+          <NeedsAttention lines={lines} sold={sold} moves={log.data ?? []} onOpen={open} />
+          <div id="stock-list" className="scroll-mt-20">
+            <StockList lines={lines} openId={openBrand} setOpenId={setOpenBrand} onOpen={open} />
           </div>
-        ) : rows.length === 0 ? (
-          <div className="p-8 text-center">
-            <ClipboardList size={28} className="text-muted mx-auto mb-3" aria-hidden="true" />
-            <p className="text-white text-sm mb-1">No stock changes yet</p>
-            <p className="text-muted text-xs">Sales, stock takes and adjustments will show here.</p>
-          </div>
-        ) : (
-          rows.map(r => {
-            const delta = stockDelta(r.qty_after - r.qty_delta, r.qty_after)
-            return (
-              <div key={r.id} className="border-b border-border/50 last:border-0 px-4 sm:px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-white text-sm font-medium">
-                    {r.product_name}{r.variant_label ? <span className="text-muted"> · {r.variant_label}</span> : null}
-                  </p>
-                  <p className="text-muted text-xs mt-0.5">
-                    {when(r.created_at)} · {r.who} · {TYPES[r.type] ?? r.type}{r.reason ? ` — ${r.reason}` : ''}
-                  </p>
-                </div>
-                <p className="text-sm shrink-0">
-                  <span className="text-muted">{r.qty_after - r.qty_delta} → </span>
-                  <span className="text-white font-semibold">{r.qty_after}</span>
-                  <span className={`ml-2 ${delta.startsWith('−') ? 'text-red-400' : delta === '0' ? 'text-muted' : 'text-green-400'}`}>({delta})</span>
-                </p>
-              </div>
-            )
-          })
-        )}
-      </div>
+        </>
+      )}
+
+      {line && (option || !line.hasOptions) && (
+        <StockItemSheet key={`${line.id}:${option?.id}`} line={line} option={option} sold={sold} onClose={() => setPicked(null)} />
+      )}
     </AdminLayout>
   )
 }

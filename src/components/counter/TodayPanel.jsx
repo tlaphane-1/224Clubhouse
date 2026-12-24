@@ -1,5 +1,12 @@
 import { useTodaySummary } from '../../hooks/useToday'
 import { formatZAR } from '../../utils/formatCurrency'
+import { foldSoldOut, lowEntryName } from '../../utils/stockOverview'
+
+// today_summary names an option "Product — Option".
+const lowRows = (rows) => foldSoldOut(rows.map(l => {
+  const [name, option = null] = l.name.split(' — ')
+  return { key: l.name, name, option, left: l.left }
+}))
 
 // Today's sales at a glance — refreshes every 30 seconds by itself.
 // Used on the counter's Today tab and the admin dashboard.
@@ -66,9 +73,9 @@ export default function TodayPanel({ compact = false }) {
               <p className="text-muted text-sm">Nothing running low.</p>
             ) : (
               <ul className="space-y-1.5">
-                {data.low_stock.map(l => (
-                  <li key={l.name} className="flex justify-between gap-3 text-sm">
-                    <span className="text-white">{l.name}</span>
+                {lowRows(data.low_stock).map(l => (
+                  <li key={l.key} className="flex justify-between gap-3 text-sm">
+                    <span className="text-white">{lowEntryName(l)}</span>
                     <span className={l.left === 0 ? 'text-red-400' : 'text-gold'}>{l.left === 0 ? 'Sold out' : `${l.left} left`}</span>
                   </li>
                 ))}

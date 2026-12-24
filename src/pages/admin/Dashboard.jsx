@@ -8,6 +8,7 @@ import { useOrders } from '../../hooks/useOrders'
 import { useAllProducts } from '../../hooks/useProducts'
 import { formatZAR } from '../../utils/formatCurrency'
 import { lowStockItems } from '../../utils/salesReport'
+import { lowStockSummary } from '../../utils/stockOverview'
 import { eftState, STATUS_LABELS } from '../../utils/orderStatus'
 import { useDailySummary } from '../../hooks/useDailySummary'
 import { shareLink, dailySummaryMessage } from '../../utils/staffWhatsApp'
@@ -37,7 +38,7 @@ export default function Dashboard() {
     .reduce((sum, o) => sum + o.total, 0) || 0
   const pendingOrders = orders?.filter(o => o.status === 'pending').length || 0
   const recentOrders = orders?.slice(0, 10) || []
-  const lowStock = products ? lowStockItems(products) : []
+  const lowStock = products ? (IN_STORE ? lowStockSummary : lowStockItems)(products) : []
   const eftProofs = orders?.filter(o => eftState(o) === 'proof').length ?? 0
   const eftAwaiting = orders?.filter(o => eftState(o) === 'awaiting').length ?? 0
 
