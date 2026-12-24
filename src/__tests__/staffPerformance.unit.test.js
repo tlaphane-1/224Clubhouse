@@ -4,7 +4,18 @@
  *   npx vitest run src/__tests__/staffPerformance.unit.test.js
  */
 import { describe, it, expect } from 'vitest'
-import { formatMinutes, performanceTotals } from '../utils/staffPerformance'
+import { formatMinutes, performanceTotals, periodFrom } from '../utils/staffPerformance'
+
+describe('periodFrom', () => {
+  it('starts weeks on Monday, months on the 1st, and stays inside the 366-day limit', () => {
+    expect(periodFrom('today', '2026-12-24')).toBe('2026-12-24')
+    expect(periodFrom('week', '2026-12-24')).toBe('2026-12-21')
+    expect(periodFrom('week', '2026-12-27')).toBe('2026-12-21')
+    expect(periodFrom('week', '2026-12-21')).toBe('2026-12-21')
+    expect(periodFrom('month', '2026-12-24')).toBe('2026-12-01')
+    expect(periodFrom('year', '2026-12-24')).toBe('2025-12-24')
+  })
+})
 
 describe('formatMinutes', () => {
   it('shows hours and two-digit minutes', () => {

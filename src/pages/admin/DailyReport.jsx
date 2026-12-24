@@ -7,6 +7,7 @@ import { paymentLabel } from '../../utils/orderStatus'
 import { formatMinutes } from '../../utils/staffPerformance'
 import { todaySast } from '../../utils/shifts'
 import { shareLink, dailyReportMessage } from '../../utils/staffWhatsApp'
+import { groupDailyStock, optionCount } from '../../utils/stockOverview'
 import WhatsAppButton from '../../components/ui/WhatsAppButton'
 import { tenant, adminTitle } from '../../tenant'
 
@@ -120,14 +121,25 @@ function ReportSheet({ report }) {
         ) : stock.length === 0 ? (
           <p className="text-neutral-600">No items on sale.</p>
         ) : (
-          <Table head={['Item', 'Opening', 'In', 'Sold', 'Adj.', 'Closing']} rows={stock.map(s => [
-            `${s.name}${opt(s.option)}${s.low ? (Number(s.closing) <= 0 ? ' · SOLD OUT' : ' · LOW') : ''}`,
-            s.opening, s.received, s.sold, s.adjusted, s.closing,
-          ])} />
+          <StockTable stock={stock} />
         )}
       </Section>
     </article>
   )
+}
+
+const stockFlag = (s) => (!s.low ? '' : Number(s.closing) <= 0 ? ' · SOLD OUT' : ' · LOW')
+
+/** A brand is one line, then only the flavours in stock or changed that day. */
+function StockTable({ stock }) {
+  const cells = (s) => [s.opening, s.received, s.sold, s.adjusted, s.closing]
+  const flavour = (key, text, rest) => [<span key={key} className="block pl-4 text-neutral-600">{text}</span>, ...rest]
+  const rows = groupDailyStock(stock).flatMap(g => [
+    [g.hasOptions ? <strong key={g.key} className="font-semibold">{g.name}</strong> : `${g.name}${stockFlag(g)}`, ...cells(g)],
+    ...g.options.map(o => flavour(o.variant_id ?? o.option, `${o.option}${stockFlag(o)}`, cells(o))),
+    ...(g.soldOut ? [flavour(`${g.key}-out`, `+ ${optionCount(g.soldOut, g.name)} sold out`, ['', '', '', '', ''])] : []),
+  ])
+  return <Table head={['Item', 'Opening', 'In', 'Sold', 'Adj.', 'Closing']} rows={rows} />
 }
 
 function Section({ title, children }) {

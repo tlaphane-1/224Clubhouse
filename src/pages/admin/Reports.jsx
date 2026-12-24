@@ -12,6 +12,7 @@ import {
   RANGES, bestSellers, buildBuckets, channelSplit, getRange, lowStockItems, niceMax, ordersToCsv, paymentSplit, sastDayKey,
   summarize,
 } from '../../utils/salesReport'
+import { lowStockSummary } from '../../utils/stockOverview'
 import { adminTitle, IN_STORE } from '../../tenant'
 import { STATUS_LABELS } from '../../utils/orderStatus'
 
@@ -291,7 +292,7 @@ function PaymentSplit({ rows }) {
 
 function LowStock() {
   const { data: products, isLoading, isError, refetch } = useAllProducts()
-  const items = useMemo(() => lowStockItems(products ?? []), [products])
+  const items = useMemo(() => (IN_STORE ? lowStockSummary : lowStockItems)(products ?? []), [products])
 
   return (
     <Panel

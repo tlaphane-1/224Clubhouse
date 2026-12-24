@@ -13,6 +13,7 @@ import { lineName } from './variants'
 import { labelsFor } from './orderStatus'
 import { tenant, FULFILMENT } from '../tenant'
 import { formatMinutes } from './staffPerformance'
+import { foldSoldOut, lowEntryName } from './stockOverview'
 
 const SITE = tenant.domain.siteUrl
 
@@ -123,7 +124,7 @@ export function dailySummaryMessage(s, mode = FULFILMENT) {
 /**
  * The daily stock & sales report as WhatsApp text (from daily_report). Empty
  * sections are left out; top items stop at 10; low stock lists sold-out and
- * <= 5 left. Ends with the printable report's link.
+ * <= 5 left, with a brand's many sold-out flavours counted on one line. Ends with the printable report's link.
  */
 export function dailyReportMessage(r, mode = FULFILMENT) {
   const pay = labelsFor(mode).payment
@@ -146,10 +147,10 @@ export function dailyReportMessage(r, mode = FULFILMENT) {
   if (r.stock === null || r.stock === undefined) {
     lines.push('', `📦 Stock history starts ${r.ledger_from}`)
   } else {
-    const low = r.stock.filter(i => i.low)
+    const low = foldSoldOut(r.stock.filter(i => i.low).map(i => ({ name: i.name, option: i.option, left: Number(i.closing) })))
     if (low.length) {
       lines.push('', '⚠️ *Low stock*', ...low.map(i =>
-        `• ${i.name}${i.option ? ` — ${i.option}` : ''}: ${Number(i.closing) <= 0 ? 'SOLD OUT' : `${i.closing} left`}`))
+        `• ${lowEntryName(i)}${i.soldOutCount ? ' SOLD OUT' : i.left <= 0 ? ': SOLD OUT' : `: ${i.left} left`}`))
     }
   }
   lines.push('', `${SITE}/admin/report/${r.day}`)

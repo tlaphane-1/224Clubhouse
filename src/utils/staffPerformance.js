@@ -14,3 +14,19 @@ export function performanceTotals(rows) {
     sales_cents: t.sales_cents + (Number(r.sales_cents) || 0),
   }), { minutes: 0, sales_count: 0, sales_cents: 0 })
 }
+
+export const PERIODS = [
+  { key: 'today', label: 'Today' },
+  { key: 'week', label: 'This week' },
+  { key: 'month', label: 'This month' },
+  { key: 'year', label: 'Last 12 months' },
+]
+
+/** First day (YYYY-MM-DD) of a period ending on `today`. Weeks start on Monday. */
+export function periodFrom(period, today) {
+  const d = new Date(`${today}T00:00:00Z`)
+  if (period === 'week') d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7))
+  else if (period === 'month') d.setUTCDate(1)
+  else if (period === 'year') d.setUTCDate(d.getUTCDate() - 365) // staff_performance allows 366 days
+  return d.toISOString().slice(0, 10)
+}
