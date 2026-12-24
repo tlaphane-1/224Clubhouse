@@ -357,9 +357,9 @@ Owner asked 2026-12-10. Spec `docs/superpowers/specs/2026-12-10-e420-staff-acces
 - Follow-ups LIVE 2026-12-11: Daily report fixes (PR #58) and automatic clock-out at 04:00 (PR #59).
 - Full write-up of the session: `docs/e420-session-2026-12-10-to-23.md`.
 
-## 7h. Invite staff and managers by email (PR #60, built 2026-12-23, NOT deployed)
+## 7h. Invite staff and managers by email (PR #60, LIVE 2026-12-23)
 
-Admin → Staff → "Invite by email" (edge function `admin-invite-staff`). To go live: merge #60, `supabase functions deploy admin-invite-staff --use-api`, E420 hosting deploy, then test with a real address. No DB change. Details: `docs/e420-session-2026-12-10-to-23.md` §5.
+Admin → Staff → "Invite by email" (edge function `admin-invite-staff`). Merged and deployed (edge function + E420 hosting); no DB change. Still to do: test with a real email address. Details: `docs/e420-session-2026-12-10-to-23.md` §5.
 
 ## 8. Resolved
 
